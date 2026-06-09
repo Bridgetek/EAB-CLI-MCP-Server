@@ -1,0 +1,4072 @@
+{
+  "serverName": "EAB MCP server",
+  "messages": [
+    {
+      "id": "d9c5faa5-2117-4876-94da-3c93c9d0787b",
+      "timestamp": "2026-06-09T09:14:35.141Z",
+      "direction": "system",
+      "source": "startup",
+      "payload": {
+        "serverName": "EAB MCP server",
+        "csvPath": "generated_eab_tools_cli_reference.csv",
+        "catalogSummary": "25 catalog entries across 25 command groups."
+      }
+    },
+    {
+      "id": "10c3f66b-777c-4caf-85a5-13d62c0d7349",
+      "timestamp": "2026-06-09T09:30:44.453Z",
+      "direction": "system",
+      "source": "startup",
+      "payload": {
+        "serverName": "EAB MCP server",
+        "csvPath": "generated_eab_tools_cli_reference.csv",
+        "catalogSummary": "25 catalog entries across 25 command groups."
+      }
+    },
+    {
+      "id": "b857de55-2fc0-4a61-a496-c13803afce12",
+      "timestamp": "2026-06-09T09:31:49.057Z",
+      "direction": "system",
+      "source": "startup",
+      "payload": {
+        "serverName": "EAB MCP server",
+        "csvPath": "generated_eab_tools_cli_reference.csv",
+        "catalogSummary": "25 catalog entries across 25 command groups."
+      }
+    },
+    {
+      "id": "faeb9a0a-9045-465d-aa2c-e3af437e5bd0",
+      "timestamp": "2026-06-09T09:31:49.095Z",
+      "direction": "inbound",
+      "source": "list_eab_catalog",
+      "payload": {}
+    },
+    {
+      "id": "87bbca44-a1d1-420c-aef1-cfc7b1b80e22",
+      "timestamp": "2026-06-09T09:31:49.096Z",
+      "direction": "outbound",
+      "source": "list_eab_catalog",
+      "payload": {
+        "serverName": "EAB MCP server",
+        "summary": "25 catalog entries across 25 command groups.",
+        "entries": [
+          {
+            "commandName": "eab_tools.exe 82xanimation",
+            "targetChip": "BT82X",
+            "toolName": "animation for BT82X",
+            "descriptionShort": "Convert GIF animation",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "gif_file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input GIF animation file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-folder",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder path"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "output",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--astc-block",
+                "type": "choice",
+                "defaultValue": "8x8",
+                "required": false,
+                "description": "ASTC block footprint"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--tile-size",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "Tile size: not apply,auto,or e.g. 3x4"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astcenc",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Path to astcenc.exe"
+              },
+              {
+                "shortFlag": "-v",
+                "longFlag": "--address-value",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Memory address value (must be multiple of 4)"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--reloc",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable relocation"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate source file for FT4222 or MPSSE"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xaudio",
+            "targetChip": "BT82X",
+            "toolName": "audio for BT82X",
+            "descriptionShort": "Convert audio",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--infile",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input audio file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--outfolder",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Output sample rate (0 = keep original)"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--container",
+                "type": "choice[wav|raw]",
+                "defaultValue": "wav",
+                "required": false,
+                "description": "Output container format"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--channel",
+                "type": "choice[mix|left|right]",
+                "defaultValue": "mix",
+                "required": false,
+                "description": "Audio channel selection"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--remove-list-chunk",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Remove LIST chunk from WAV output"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-src",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xdisassembler",
+            "targetChip": "BT82X",
+            "toolName": "disassembler for BT82X",
+            "descriptionShort": "Disassemble EVE commands",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input binary file to disassemble"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--detail",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable detailed output format"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xflash_gen",
+            "targetChip": "BT82X",
+            "toolName": "flash_gen for BT82X",
+            "descriptionShort": "Build flash image",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "input_files",
+                "type": "path (multiple)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input asset files (positional; multiple allowed)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "flash",
+                "required": false,
+                "description": "Output flash image name"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--blob",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Blob file path"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--gen-edf",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate EDF block"
+              },
+              {
+                "shortFlag": "-k",
+                "longFlag": "--no-align",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Disable automatic alignment"
+              },
+              {
+                "shortFlag": "-I",
+                "longFlag": "--input-list",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Text file listing all input asset files"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "string",
+                "defaultValue": "FT4222",
+                "required": false,
+                "description": "Generator source: FT4222 or MPSSE"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xflash_prog",
+            "targetChip": "BT82X",
+            "toolName": "flash_prog for BT82X",
+            "descriptionShort": "Program SPI flash",
+            "arguments": [
+              {
+                "shortFlag": "",
+                "longFlag": "--module",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "FT4222",
+                "required": false,
+                "description": "SPI programmer module"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--frequency",
+                "type": "int",
+                "defaultValue": "12",
+                "required": false,
+                "description": "SPI clock frequency in MHz (1-30)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--detect",
+                "type": "choice[all|safe]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Detect flash chip (safe = no write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--check-type",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Check flash chip type (NOR / NAND)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--erase",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Erase entire flash chip"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Update file to flash (erase then write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update-verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Update flash then verify"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--program",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Program file onto factory-state flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Compare flash content with file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--read",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Dump flash content to file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readinfo",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Retrieve flash chip information"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readsfdp",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read SFDP block"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--tx",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Send raw flash command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--rx",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "Expected response length for --tx command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--write-nand",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write file to NAND flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--scan-nand",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Scan NAND flash for bad blocks"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--sanitize-nand",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Sanitize NAND flash bad blocks"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--map-nand",
+                "type": "int int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Map bad block to good block"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--offset",
+                "type": "int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Start offset address"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--length",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read length (4096-byte aligned or end)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--verbose",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Print additional messages"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xfont",
+            "targetChip": "BT82X",
+            "toolName": "font for BT82X",
+            "descriptionShort": "Convert EVE fonts",
+            "arguments": [
+              {
+                "shortFlag": "-f",
+                "longFlag": "--font-struct",
+                "type": "choice[legacy|ext1|ext2]",
+                "defaultValue": "legacy",
+                "required": false,
+                "description": "Font structure"
+              },
+              {
+                "shortFlag": "-i",
+                "longFlag": "--infile",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input font file"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--input-range",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input character range,e.g. U+0000-U+007F"
+              },
+              {
+                "shortFlag": "-u",
+                "longFlag": "--utf8-file",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "UTF-8 file with characters to convert"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--point-size",
+                "type": "int",
+                "defaultValue": "25",
+                "required": false,
+                "description": "Font point size"
+              },
+              {
+                "shortFlag": "-D",
+                "longFlag": "--dpi",
+                "type": "int",
+                "defaultValue": "72",
+                "required": false,
+                "description": "DPI setting"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--first-character",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "First character code point"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--address",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Start RAM address"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--symbol",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Use symbol font encoding"
+              },
+              {
+                "shortFlag": "-B",
+                "longFlag": "--flag-bin",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Binary output flag"
+              },
+              {
+                "shortFlag": "-W",
+                "longFlag": "--flag-cjk",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Flag for CJK fonts"
+              },
+              {
+                "shortFlag": "-R",
+                "longFlag": "--relocate",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Relocate font (relocatable binary)"
+              },
+              {
+                "shortFlag": "-S",
+                "longFlag": "--add-space",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Assign space character to code point 0x20"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--gen-preview",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate preview image"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample source for FT4222 or MPSSE"
+              },
+              {
+                "shortFlag": "-E",
+                "longFlag": "--bitmap-format",
+                "type": "string",
+                "defaultValue": "L4",
+                "required": false,
+                "description": "Bitmap format: L1,L2,L4,L8 (or combo for legacy)"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--astc-block",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "ASTC block footprint (ext1/ext2 only)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fast",
+                "required": false,
+                "description": "ASTC encoding effort (ext1/ext2 only)"
+              },
+              {
+                "shortFlag": "-K",
+                "longFlag": "--extended-kerning",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable extended kerning (ext2 only)"
+              },
+              {
+                "shortFlag": "-L",
+                "longFlag": "--ordinal-mode",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Ordinal (index-based) mode (ext1/ext2 only)"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astc-path",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Path to astcenc encoder (ext1/ext2 only)"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xfont_encode",
+            "targetChip": "BT82X",
+            "toolName": "font_encode for BT82X",
+            "descriptionShort": "Encode text by font map",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Text string or path to UTF-8 text file"
+              },
+              {
+                "shortFlag": "-j",
+                "longFlag": "--json",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "JSON config file from font conversion"
+              },
+              {
+                "shortFlag": "-u",
+                "longFlag": "--unknown-text",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Replacement text for unknown characters (max 16 chars)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82ximg_cvt",
+            "targetChip": "BT82X",
+            "toolName": "img_cvt for BT82X",
+            "descriptionShort": "Convert images",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--format",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Bitmap format (e.g. RGB565 ARGB4 L8 ARGB8 ASTC_4X4...)"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--dither-algo",
+                "type": "DitherAlgoType",
+                "defaultValue": "FLOYD_STEINBERG",
+                "required": false,
+                "description": "Dithering algorithm"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[exhaustive|thorough|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort level"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--astc-params",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional ASTC encoder parameters"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astcenc-path",
+                "type": "path",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to astcenc.exe"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--multi-cell-height",
+                "type": "int",
+                "defaultValue": "-1",
+                "required": false,
+                "description": "Height of multi-cell bitmap (ASTC only)"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--alpha-area",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "LA format: alpha area as left,top,right,bottom"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--alpha-value",
+                "type": "int",
+                "defaultValue": "100",
+                "required": false,
+                "description": "LA format: alpha value"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82ximg_val",
+            "targetChip": "BT82X",
+            "toolName": "img_val for BT82X",
+            "descriptionShort": "Validate image compatibility",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--optimize",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Optimize image before validation"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xraw_viewer",
+            "targetChip": "BT82X",
+            "toolName": "raw_viewer for BT82X",
+            "descriptionShort": "View RAW image",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input raw image file"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--palette",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "LUT/palette file for Paletted formats"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--bitmap-format",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Target bitmap format"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--bitmap-size",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Bitmap size as WxH (e.g. 320x240)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe 82xvideo",
+            "targetChip": "BT82X",
+            "toolName": "video for BT82X",
+            "descriptionShort": "Convert video",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input video file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--resolution",
+                "type": "string",
+                "defaultValue": "1920:1200",
+                "required": false,
+                "description": "Output resolution as width:height"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--frame-rate",
+                "type": "float",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Frame rate in fps (0 = keep original)"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--avg-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Average bit rate"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--max-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Maximum bit rate"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--buffer-size",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Video buffer size"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--audio-format",
+                "type": "choice",
+                "defaultValue": "3",
+                "required": false,
+                "description": "Audio format (0=LINEAR 1=ULAW 2=ADPCM 3=S16 4=S16S)"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Audio sample rate"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--channel",
+                "type": "choice[mix|left|right]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Audio channel selection"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample project"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe bin2c",
+            "targetChip": "Both",
+            "toolName": "bin2c (Legaxy)",
+            "descriptionShort": "Convert binary to C array",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input-file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input binary file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path(dir)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--notation",
+                "type": "choice[decimal|hexa]",
+                "defaultValue": "decimal",
+                "required": false,
+                "description": "Number notation"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--type",
+                "type": "choice[byte|word|long]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Data type per element"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--endian",
+                "type": "choice[little|big]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Byte order"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--num-per-line",
+                "type": "IntRange(1-9999)",
+                "defaultValue": "80",
+                "required": false,
+                "description": "Number of elements per line"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--array-name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "C array name"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe compress",
+            "targetChip": "Both",
+            "toolName": "compress (Legaxy)",
+            "descriptionShort": "Compress/decompress assets",
+            "arguments": [
+              {
+                "shortFlag": "-a",
+                "longFlag": "--compress-lib",
+                "type": "choice[zlib|zopfli]",
+                "defaultValue": "zlib",
+                "required": false,
+                "description": "Compression library"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--compress-level",
+                "type": "IntRange(0-9)",
+                "defaultValue": "6",
+                "required": false,
+                "description": "Compression level (0=none 9=max)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Set output file name"
+              },
+              {
+                "shortFlag": "-v",
+                "longFlag": "--validate",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Validate the compressed files"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--decompress",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Decompress if input files are validated"
+              },
+              {
+                "shortFlag": "-i",
+                "longFlag": "--inputs",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "List of asset files separated by semicolon"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--pad-64",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Align input file size to 64-byte boundary"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe font_info",
+            "targetChip": "Both",
+            "toolName": "font_info (Legaxy)",
+            "descriptionShort": "Read font information",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input-font",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input font file (TTF/OTF)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-j",
+                "longFlag": "--json",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output in JSON format"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xanimation",
+            "targetChip": "Pre-BT82X",
+            "toolName": "animation for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "gif_file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input GIF animation file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-folder",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "output",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--astc-block",
+                "type": "choice",
+                "defaultValue": "8x8",
+                "required": false,
+                "description": "ASTC block footprint"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--tile-size",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "Tile size: not apply,auto,or e.g. 2x2"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astc-encode",
+                "type": "path(exists)",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to ASTC encoder"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--memory-type",
+                "type": "choice[FLASH|RAM_G]",
+                "defaultValue": "FLASH",
+                "required": false,
+                "description": "Memory device type"
+              },
+              {
+                "shortFlag": "-v",
+                "longFlag": "--address-value",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Address value (must be multiple of 64)"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xaudio",
+            "targetChip": "Pre-BT82X",
+            "toolName": "audio for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input audio file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "choice",
+                "defaultValue": "",
+                "required": true,
+                "description": "Audio sample rate (must match valid rates)"
+              },
+              {
+                "shortFlag": "-w",
+                "longFlag": "--writehdr",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write header (output .mov) � not suitable for EVE"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xdisassembler",
+            "targetChip": "Pre-BT82X",
+            "toolName": "disassembler for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input-file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input binary file to disassemble"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--chip",
+                "type": "string",
+                "defaultValue": "BT81X",
+                "required": false,
+                "description": "Target EVE chip (BT81X / BT88X / FT8XX)"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--detail",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable detailed output format"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xflash_gen",
+            "targetChip": "Pre-BT82X",
+            "toolName": "flash_gen for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "input_files",
+                "type": "path (multiple)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input asset files (positional; multiple allowed)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "flash",
+                "required": false,
+                "description": "Output flash image name"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--blob",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Blob file path"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--gen-edf",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate EDF block"
+              },
+              {
+                "shortFlag": "-k",
+                "longFlag": "--no-align",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Disable automatic alignment"
+              },
+              {
+                "shortFlag": "-I",
+                "longFlag": "--input-list",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Text file listing all input asset files"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xflash_prog",
+            "targetChip": "Pre-BT82X",
+            "toolName": "flash_prog for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "",
+                "longFlag": "--module",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "FT4222",
+                "required": false,
+                "description": "SPI programmer module"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--frequency",
+                "type": "int",
+                "defaultValue": "12",
+                "required": false,
+                "description": "SPI clock frequency in MHz (1-30)"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--chip",
+                "type": "choice[BT815/6|BT817/8]",
+                "defaultValue": "BT815/6",
+                "required": false,
+                "description": "Target EVE chip generation"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--detect",
+                "type": "choice[all|safe]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Detect flash chip (safe = no write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--erase",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Erase entire flash chip"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--newblob",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write blob file into flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write file to flash (erase then write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update-verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write file to flash and verify"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--program",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Program file to factory-state flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--read",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Dump flash content to file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Verify flash content against file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readinfo",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read flash chip information"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readsfdp",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read SFDP block"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--tx",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Send raw flash command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--rx",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "Expected response length for --tx command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--offset",
+                "type": "int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Start offset address"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--length",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read length (4096-byte aligned or end)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--chip-id",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read chip ID"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xfont",
+            "targetChip": "Pre-BT82X",
+            "toolName": "font for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-f",
+                "longFlag": "--font-struct",
+                "type": "choice[legacy|ext]",
+                "defaultValue": "legacy",
+                "required": false,
+                "description": "Font structure"
+              },
+              {
+                "shortFlag": "-i",
+                "longFlag": "--infile",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input font file"
+              },
+              {
+                "shortFlag": "-u",
+                "longFlag": "--utf8-file",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "UTF-8 file with characters to convert"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--input-ranges",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Character range,e.g. U+0000-U+007F"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--point-size",
+                "type": "int",
+                "defaultValue": "20",
+                "required": false,
+                "description": "Font point size"
+              },
+              {
+                "shortFlag": "-D",
+                "longFlag": "--dpi",
+                "type": "int",
+                "defaultValue": "72",
+                "required": false,
+                "description": "DPI setting"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--first-character",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "First character code point"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--address",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Font RAM address"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--command",
+                "type": "choice[setfont|setfont2]",
+                "defaultValue": "setfont2",
+                "required": false,
+                "description": "Coprocessor command to use"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--symbol",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Use symbol font encoding"
+              },
+              {
+                "shortFlag": "-E",
+                "longFlag": "--bitmap-format",
+                "type": "string",
+                "defaultValue": "L4",
+                "required": false,
+                "description": "Bitmap format: L1,L2,L4,L8,ASTC"
+              },
+              {
+                "shortFlag": "-S",
+                "longFlag": "--add-space",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Fix space character at code point 0x20"
+              },
+              {
+                "shortFlag": "-N",
+                "longFlag": "--bt817-escape-line-feed",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Escape line feed character for BT817"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--gen-preview",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate preview image"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate source file"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--astc-block",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "ASTC block footprint (ext only)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fast",
+                "required": false,
+                "description": "ASTC encoding effort (ext only)"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astc-encoder",
+                "type": "path",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to ASTC encoder (ext only)"
+              },
+              {
+                "shortFlag": "-L",
+                "longFlag": "--ordinal-mode",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Ordinal (index-based) mode (ext only)"
+              },
+              {
+                "shortFlag": "-R",
+                "longFlag": "--ram-address",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Use RAM address mode (ext only)"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xfwtouch",
+            "targetChip": "Pre-BT82X",
+            "toolName": "fwtouch for Previous EVE chip",
+            "descriptionShort": "Customize touch firmware",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input touch firmware file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--eve-chip",
+                "type": "string",
+                "defaultValue": "BT81X",
+                "required": false,
+                "description": "Target EVE chip (BT81X / BT88X / FT8XX)"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82ximg_cvt",
+            "targetChip": "Pre-BT82X",
+            "toolName": "img_cvt for Previous EVE chip",
+            "descriptionShort": "Convert images",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--format",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Bitmap format"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--dither-algo",
+                "type": "DitherAlgoType",
+                "defaultValue": "FLOYD_STEINBERG",
+                "required": false,
+                "description": "Dithering algorithm"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[exhaustive|thorough|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort level"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--astc-params",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional ASTC encoder parameters"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astcenc-path",
+                "type": "path",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to astcenc.exe"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--multi-cell-height",
+                "type": "int",
+                "defaultValue": "-1",
+                "required": false,
+                "description": "Height of multi-cell bitmap (ASTC only)"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82ximg_val",
+            "targetChip": "Pre-BT82X",
+            "toolName": "img_val for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--eve-chip",
+                "type": "string",
+                "defaultValue": "BT81X",
+                "required": false,
+                "description": "Target EVE chip (BT81X / BT88X / FT8XX)"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--optimize",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Optimize image before validation"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--resize",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Resize image if needed (only with -c)"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xjpeg_optimize",
+            "targetChip": "Pre-BT82X",
+            "toolName": "jpeg_optimize for Previous EVE chip",
+            "descriptionShort": "Optimize JPEG",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input JPEG file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--gray",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Convert image to grayscale"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--print-console",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Print output to stdout instead of saving"
+              }
+            ]
+          },
+          {
+            "commandName": "eab_tools.exe pre82xvideo",
+            "targetChip": "Pre-BT82X",
+            "toolName": "video for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input video file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--resolution",
+                "type": "string",
+                "defaultValue": "800:480",
+                "required": false,
+                "description": "Output scale as width:height"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--frame-rate",
+                "type": "float",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Frame rate in fps (0 = keep original)"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--avg-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Average bit rate"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--max-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Maximum bit rate"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--buffer-size",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Video buffer size"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "choice",
+                "defaultValue": "",
+                "required": false,
+                "description": "Audio sample rate"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-src",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample project"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "9ae7cb88-8fea-40d0-8f95-f53dc067fdce",
+      "timestamp": "2026-06-09T09:58:59.425Z",
+      "direction": "system",
+      "source": "startup",
+      "payload": {
+        "serverName": "EAB MCP server",
+        "csvPath": "e:\\t\\git\\ftdi\\BridgetekChip\\EAB-CLI-MCP-Server\\src\\generated_eab_tools_cli_reference.csv",
+        "catalogSummary": "25 catalog entries across 25 command groups."
+      }
+    },
+    {
+      "id": "43bc0425-219d-432b-92d3-cbddc2cf85f5",
+      "timestamp": "2026-06-09T09:59:15.821Z",
+      "direction": "inbound",
+      "source": "list_eab_catalog",
+      "payload": {}
+    },
+    {
+      "id": "1c2613ec-4afe-4000-a187-0f56878ea2f9",
+      "timestamp": "2026-06-09T09:59:15.829Z",
+      "direction": "outbound",
+      "source": "list_eab_catalog",
+      "payload": {
+        "serverName": "EAB MCP server",
+        "summary": "25 catalog entries across 25 command groups.",
+        "entries": [
+          {
+            "commandName": "82xanimation",
+            "targetChip": "BT82X",
+            "toolName": "animation for BT82X",
+            "descriptionShort": "Convert GIF animation",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "gif_file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input GIF animation file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-folder",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder path"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "output",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--astc-block",
+                "type": "choice",
+                "defaultValue": "8x8",
+                "required": false,
+                "description": "ASTC block footprint"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--tile-size",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "Tile size: not apply,auto,or e.g. 3x4"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astcenc",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Path to astcenc.exe"
+              },
+              {
+                "shortFlag": "-v",
+                "longFlag": "--address-value",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Memory address value (must be multiple of 4)"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--reloc",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable relocation"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate source file for FT4222 or MPSSE"
+              }
+            ]
+          },
+          {
+            "commandName": "82xaudio",
+            "targetChip": "BT82X",
+            "toolName": "audio for BT82X",
+            "descriptionShort": "Convert audio",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--infile",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input audio file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--outfolder",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Output sample rate (0 = keep original)"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--container",
+                "type": "choice[wav|raw]",
+                "defaultValue": "wav",
+                "required": false,
+                "description": "Output container format"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--channel",
+                "type": "choice[mix|left|right]",
+                "defaultValue": "mix",
+                "required": false,
+                "description": "Audio channel selection"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--remove-list-chunk",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Remove LIST chunk from WAV output"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-src",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "82xdisassembler",
+            "targetChip": "BT82X",
+            "toolName": "disassembler for BT82X",
+            "descriptionShort": "Disassemble EVE commands",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input binary file to disassemble"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--detail",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable detailed output format"
+              }
+            ]
+          },
+          {
+            "commandName": "82xflash_gen",
+            "targetChip": "BT82X",
+            "toolName": "flash_gen for BT82X",
+            "descriptionShort": "Build flash image",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "input_files",
+                "type": "path (multiple)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input asset files (positional; multiple allowed)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "flash",
+                "required": false,
+                "description": "Output flash image name"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--blob",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Blob file path"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--gen-edf",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate EDF block"
+              },
+              {
+                "shortFlag": "-k",
+                "longFlag": "--no-align",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Disable automatic alignment"
+              },
+              {
+                "shortFlag": "-I",
+                "longFlag": "--input-list",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Text file listing all input asset files"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "string",
+                "defaultValue": "FT4222",
+                "required": false,
+                "description": "Generator source: FT4222 or MPSSE"
+              }
+            ]
+          },
+          {
+            "commandName": "82xflash_prog",
+            "targetChip": "BT82X",
+            "toolName": "flash_prog for BT82X",
+            "descriptionShort": "Program SPI flash",
+            "arguments": [
+              {
+                "shortFlag": "",
+                "longFlag": "--module",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "FT4222",
+                "required": false,
+                "description": "SPI programmer module"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--frequency",
+                "type": "int",
+                "defaultValue": "12",
+                "required": false,
+                "description": "SPI clock frequency in MHz (1-30)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--detect",
+                "type": "choice[all|safe]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Detect flash chip (safe = no write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--check-type",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Check flash chip type (NOR / NAND)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--erase",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Erase entire flash chip"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Update file to flash (erase then write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update-verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Update flash then verify"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--program",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Program file onto factory-state flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Compare flash content with file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--read",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Dump flash content to file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readinfo",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Retrieve flash chip information"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readsfdp",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read SFDP block"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--tx",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Send raw flash command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--rx",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "Expected response length for --tx command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--write-nand",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write file to NAND flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--scan-nand",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Scan NAND flash for bad blocks"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--sanitize-nand",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Sanitize NAND flash bad blocks"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--map-nand",
+                "type": "int int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Map bad block to good block"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--offset",
+                "type": "int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Start offset address"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--length",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read length (4096-byte aligned or end)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--verbose",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Print additional messages"
+              }
+            ]
+          },
+          {
+            "commandName": "82xfont",
+            "targetChip": "BT82X",
+            "toolName": "font for BT82X",
+            "descriptionShort": "Convert EVE fonts",
+            "arguments": [
+              {
+                "shortFlag": "-f",
+                "longFlag": "--font-struct",
+                "type": "choice[legacy|ext1|ext2]",
+                "defaultValue": "legacy",
+                "required": false,
+                "description": "Font structure"
+              },
+              {
+                "shortFlag": "-i",
+                "longFlag": "--infile",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input font file"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--input-range",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input character range,e.g. U+0000-U+007F"
+              },
+              {
+                "shortFlag": "-u",
+                "longFlag": "--utf8-file",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "UTF-8 file with characters to convert"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--point-size",
+                "type": "int",
+                "defaultValue": "25",
+                "required": false,
+                "description": "Font point size"
+              },
+              {
+                "shortFlag": "-D",
+                "longFlag": "--dpi",
+                "type": "int",
+                "defaultValue": "72",
+                "required": false,
+                "description": "DPI setting"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--first-character",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "First character code point"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--address",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Start RAM address"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--symbol",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Use symbol font encoding"
+              },
+              {
+                "shortFlag": "-B",
+                "longFlag": "--flag-bin",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Binary output flag"
+              },
+              {
+                "shortFlag": "-W",
+                "longFlag": "--flag-cjk",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Flag for CJK fonts"
+              },
+              {
+                "shortFlag": "-R",
+                "longFlag": "--relocate",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Relocate font (relocatable binary)"
+              },
+              {
+                "shortFlag": "-S",
+                "longFlag": "--add-space",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Assign space character to code point 0x20"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--gen-preview",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate preview image"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample source for FT4222 or MPSSE"
+              },
+              {
+                "shortFlag": "-E",
+                "longFlag": "--bitmap-format",
+                "type": "string",
+                "defaultValue": "L4",
+                "required": false,
+                "description": "Bitmap format: L1,L2,L4,L8 (or combo for legacy)"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--astc-block",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "ASTC block footprint (ext1/ext2 only)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fast",
+                "required": false,
+                "description": "ASTC encoding effort (ext1/ext2 only)"
+              },
+              {
+                "shortFlag": "-K",
+                "longFlag": "--extended-kerning",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable extended kerning (ext2 only)"
+              },
+              {
+                "shortFlag": "-L",
+                "longFlag": "--ordinal-mode",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Ordinal (index-based) mode (ext1/ext2 only)"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astc-path",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Path to astcenc encoder (ext1/ext2 only)"
+              }
+            ]
+          },
+          {
+            "commandName": "82xfont_encode",
+            "targetChip": "BT82X",
+            "toolName": "font_encode for BT82X",
+            "descriptionShort": "Encode text by font map",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Text string or path to UTF-8 text file"
+              },
+              {
+                "shortFlag": "-j",
+                "longFlag": "--json",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "JSON config file from font conversion"
+              },
+              {
+                "shortFlag": "-u",
+                "longFlag": "--unknown-text",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Replacement text for unknown characters (max 16 chars)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              }
+            ]
+          },
+          {
+            "commandName": "82ximg_cvt",
+            "targetChip": "BT82X",
+            "toolName": "img_cvt for BT82X",
+            "descriptionShort": "Convert images",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--format",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Bitmap format (e.g. RGB565 ARGB4 L8 ARGB8 ASTC_4X4...)"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--dither-algo",
+                "type": "DitherAlgoType",
+                "defaultValue": "FLOYD_STEINBERG",
+                "required": false,
+                "description": "Dithering algorithm"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[exhaustive|thorough|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort level"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--astc-params",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional ASTC encoder parameters"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astcenc-path",
+                "type": "path",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to astcenc.exe"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--multi-cell-height",
+                "type": "int",
+                "defaultValue": "-1",
+                "required": false,
+                "description": "Height of multi-cell bitmap (ASTC only)"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--alpha-area",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "LA format: alpha area as left,top,right,bottom"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--alpha-value",
+                "type": "int",
+                "defaultValue": "100",
+                "required": false,
+                "description": "LA format: alpha value"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "82ximg_val",
+            "targetChip": "BT82X",
+            "toolName": "img_val for BT82X",
+            "descriptionShort": "Validate image compatibility",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--optimize",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Optimize image before validation"
+              }
+            ]
+          },
+          {
+            "commandName": "82xraw_viewer",
+            "targetChip": "BT82X",
+            "toolName": "raw_viewer for BT82X",
+            "descriptionShort": "View RAW image",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input raw image file"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--palette",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "LUT/palette file for Paletted formats"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--bitmap-format",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Target bitmap format"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--bitmap-size",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Bitmap size as WxH (e.g. 320x240)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              }
+            ]
+          },
+          {
+            "commandName": "82xvideo",
+            "targetChip": "BT82X",
+            "toolName": "video for BT82X",
+            "descriptionShort": "Convert video",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input video file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--resolution",
+                "type": "string",
+                "defaultValue": "1920:1200",
+                "required": false,
+                "description": "Output resolution as width:height"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--frame-rate",
+                "type": "float",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Frame rate in fps (0 = keep original)"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--avg-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Average bit rate"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--max-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Maximum bit rate"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--buffer-size",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Video buffer size"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--audio-format",
+                "type": "choice",
+                "defaultValue": "3",
+                "required": false,
+                "description": "Audio format (0=LINEAR 1=ULAW 2=ADPCM 3=S16 4=S16S)"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Audio sample rate"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--channel",
+                "type": "choice[mix|left|right]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Audio channel selection"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample project"
+              }
+            ]
+          },
+          {
+            "commandName": "bin2c",
+            "targetChip": "Both",
+            "toolName": "bin2c (Legaxy)",
+            "descriptionShort": "Convert binary to C array",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input-file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input binary file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path(dir)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--notation",
+                "type": "choice[decimal|hexa]",
+                "defaultValue": "decimal",
+                "required": false,
+                "description": "Number notation"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--type",
+                "type": "choice[byte|word|long]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Data type per element"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--endian",
+                "type": "choice[little|big]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Byte order"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--num-per-line",
+                "type": "IntRange(1-9999)",
+                "defaultValue": "80",
+                "required": false,
+                "description": "Number of elements per line"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--array-name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "C array name"
+              }
+            ]
+          },
+          {
+            "commandName": "compress",
+            "targetChip": "Both",
+            "toolName": "compress (Legaxy)",
+            "descriptionShort": "Compress/decompress assets",
+            "arguments": [
+              {
+                "shortFlag": "-a",
+                "longFlag": "--compress-lib",
+                "type": "choice[zlib|zopfli]",
+                "defaultValue": "zlib",
+                "required": false,
+                "description": "Compression library"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--compress-level",
+                "type": "IntRange(0-9)",
+                "defaultValue": "6",
+                "required": false,
+                "description": "Compression level (0=none 9=max)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Set output file name"
+              },
+              {
+                "shortFlag": "-v",
+                "longFlag": "--validate",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Validate the compressed files"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--decompress",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Decompress if input files are validated"
+              },
+              {
+                "shortFlag": "-i",
+                "longFlag": "--inputs",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "List of asset files separated by semicolon"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--pad-64",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Align input file size to 64-byte boundary"
+              }
+            ]
+          },
+          {
+            "commandName": "font_info",
+            "targetChip": "Both",
+            "toolName": "font_info (Legaxy)",
+            "descriptionShort": "Read font information",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input-font",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input font file (TTF/OTF)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-j",
+                "longFlag": "--json",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output in JSON format"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xanimation",
+            "targetChip": "Pre-BT82X",
+            "toolName": "animation for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "gif_file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input GIF animation file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-folder",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "output",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--astc-block",
+                "type": "choice",
+                "defaultValue": "8x8",
+                "required": false,
+                "description": "ASTC block footprint"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--tile-size",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "Tile size: not apply,auto,or e.g. 2x2"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astc-encode",
+                "type": "path(exists)",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to ASTC encoder"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--memory-type",
+                "type": "choice[FLASH|RAM_G]",
+                "defaultValue": "FLASH",
+                "required": false,
+                "description": "Memory device type"
+              },
+              {
+                "shortFlag": "-v",
+                "longFlag": "--address-value",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Address value (must be multiple of 64)"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xaudio",
+            "targetChip": "Pre-BT82X",
+            "toolName": "audio for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input audio file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "choice",
+                "defaultValue": "",
+                "required": true,
+                "description": "Audio sample rate (must match valid rates)"
+              },
+              {
+                "shortFlag": "-w",
+                "longFlag": "--writehdr",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write header (output .mov) � not suitable for EVE"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xdisassembler",
+            "targetChip": "Pre-BT82X",
+            "toolName": "disassembler for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input-file",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input binary file to disassemble"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--chip",
+                "type": "string",
+                "defaultValue": "BT81X",
+                "required": false,
+                "description": "Target EVE chip (BT81X / BT88X / FT8XX)"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--detail",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Enable detailed output format"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xflash_gen",
+            "targetChip": "Pre-BT82X",
+            "toolName": "flash_gen for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "(arg)",
+                "longFlag": "input_files",
+                "type": "path (multiple)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input asset files (positional; multiple allowed)"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "flash",
+                "required": false,
+                "description": "Output flash image name"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--blob",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Blob file path"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--gen-edf",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate EDF block"
+              },
+              {
+                "shortFlag": "-k",
+                "longFlag": "--no-align",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Disable automatic alignment"
+              },
+              {
+                "shortFlag": "-I",
+                "longFlag": "--input-list",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Text file listing all input asset files"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xflash_prog",
+            "targetChip": "Pre-BT82X",
+            "toolName": "flash_prog for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "",
+                "longFlag": "--module",
+                "type": "choice[FT4222|MPSSE]",
+                "defaultValue": "FT4222",
+                "required": false,
+                "description": "SPI programmer module"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--frequency",
+                "type": "int",
+                "defaultValue": "12",
+                "required": false,
+                "description": "SPI clock frequency in MHz (1-30)"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--chip",
+                "type": "choice[BT815/6|BT817/8]",
+                "defaultValue": "BT815/6",
+                "required": false,
+                "description": "Target EVE chip generation"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--detect",
+                "type": "choice[all|safe]",
+                "defaultValue": "",
+                "required": false,
+                "description": "Detect flash chip (safe = no write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--erase",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Erase entire flash chip"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--newblob",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write blob file into flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write file to flash (erase then write)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--update-verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Write file to flash and verify"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--program",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Program file to factory-state flash"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--read",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Dump flash content to file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--verify",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Verify flash content against file"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readinfo",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read flash chip information"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--readsfdp",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read SFDP block"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--tx",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Send raw flash command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--rx",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "Expected response length for --tx command"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--offset",
+                "type": "int",
+                "defaultValue": "",
+                "required": false,
+                "description": "Start offset address"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--length",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read length (4096-byte aligned or end)"
+              },
+              {
+                "shortFlag": "",
+                "longFlag": "--chip-id",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Read chip ID"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xfont",
+            "targetChip": "Pre-BT82X",
+            "toolName": "font for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-f",
+                "longFlag": "--font-struct",
+                "type": "choice[legacy|ext]",
+                "defaultValue": "legacy",
+                "required": false,
+                "description": "Font structure"
+              },
+              {
+                "shortFlag": "-i",
+                "longFlag": "--infile",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": false,
+                "description": "Input font file"
+              },
+              {
+                "shortFlag": "-u",
+                "longFlag": "--utf8-file",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "UTF-8 file with characters to convert"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--input-ranges",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Character range,e.g. U+0000-U+007F"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output directory"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--point-size",
+                "type": "int",
+                "defaultValue": "20",
+                "required": false,
+                "description": "Font point size"
+              },
+              {
+                "shortFlag": "-D",
+                "longFlag": "--dpi",
+                "type": "int",
+                "defaultValue": "72",
+                "required": false,
+                "description": "DPI setting"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--first-character",
+                "type": "int",
+                "defaultValue": "1",
+                "required": false,
+                "description": "First character code point"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--address",
+                "type": "int",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Font RAM address"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--command",
+                "type": "choice[setfont|setfont2]",
+                "defaultValue": "setfont2",
+                "required": false,
+                "description": "Coprocessor command to use"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--symbol",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Use symbol font encoding"
+              },
+              {
+                "shortFlag": "-E",
+                "longFlag": "--bitmap-format",
+                "type": "string",
+                "defaultValue": "L4",
+                "required": false,
+                "description": "Bitmap format: L1,L2,L4,L8,ASTC"
+              },
+              {
+                "shortFlag": "-S",
+                "longFlag": "--add-space",
+                "type": "flag",
+                "defaultValue": "False",
+                "required": false,
+                "description": "Fix space character at code point 0x20"
+              },
+              {
+                "shortFlag": "-N",
+                "longFlag": "--bt817-escape-line-feed",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Escape line feed character for BT817"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--gen-preview",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate preview image"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-source",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate source file"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--astc-block",
+                "type": "string",
+                "defaultValue": "auto",
+                "required": false,
+                "description": "ASTC block footprint (ext only)"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[thorough|exhaustive|medium|fast|fastest]",
+                "defaultValue": "fast",
+                "required": false,
+                "description": "ASTC encoding effort (ext only)"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astc-encoder",
+                "type": "path",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to ASTC encoder (ext only)"
+              },
+              {
+                "shortFlag": "-L",
+                "longFlag": "--ordinal-mode",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Ordinal (index-based) mode (ext only)"
+              },
+              {
+                "shortFlag": "-R",
+                "longFlag": "--ram-address",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Use RAM address mode (ext only)"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xfwtouch",
+            "targetChip": "Pre-BT82X",
+            "toolName": "fwtouch for Previous EVE chip",
+            "descriptionShort": "Customize touch firmware",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input touch firmware file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--eve-chip",
+                "type": "string",
+                "defaultValue": "BT81X",
+                "required": false,
+                "description": "Target EVE chip (BT81X / BT88X / FT8XX)"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82ximg_cvt",
+            "targetChip": "Pre-BT82X",
+            "toolName": "img_cvt for Previous EVE chip",
+            "descriptionShort": "Convert images",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-n",
+                "longFlag": "--output-name",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Asset name (no extension)"
+              },
+              {
+                "shortFlag": "-f",
+                "longFlag": "--format",
+                "type": "string",
+                "defaultValue": "",
+                "required": true,
+                "description": "Bitmap format"
+              },
+              {
+                "shortFlag": "-d",
+                "longFlag": "--dither-algo",
+                "type": "DitherAlgoType",
+                "defaultValue": "FLOYD_STEINBERG",
+                "required": false,
+                "description": "Dithering algorithm"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--astc-effort",
+                "type": "choice[exhaustive|thorough|medium|fast|fastest]",
+                "defaultValue": "fastest",
+                "required": false,
+                "description": "ASTC encoding effort level"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--astc-params",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional ASTC encoder parameters"
+              },
+              {
+                "shortFlag": "-x",
+                "longFlag": "--astcenc-path",
+                "type": "path",
+                "defaultValue": "astcenc.exe",
+                "required": false,
+                "description": "Path to astcenc.exe"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--multi-cell-height",
+                "type": "int",
+                "defaultValue": "-1",
+                "required": false,
+                "description": "Height of multi-cell bitmap (ASTC only)"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-app",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample application"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82ximg_val",
+            "targetChip": "Pre-BT82X",
+            "toolName": "img_val for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input image file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-e",
+                "longFlag": "--eve-chip",
+                "type": "string",
+                "defaultValue": "BT81X",
+                "required": false,
+                "description": "Target EVE chip (BT81X / BT88X / FT8XX)"
+              },
+              {
+                "shortFlag": "-c",
+                "longFlag": "--optimize",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Optimize image before validation"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--resize",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Resize image if needed (only with -c)"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xjpeg_optimize",
+            "targetChip": "Pre-BT82X",
+            "toolName": "jpeg_optimize for Previous EVE chip",
+            "descriptionShort": "Optimize JPEG",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input JPEG file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path",
+                "defaultValue": "",
+                "required": false,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-l",
+                "longFlag": "--gray",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Convert image to grayscale"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--print-console",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Print output to stdout instead of saving"
+              }
+            ]
+          },
+          {
+            "commandName": "pre82xvideo",
+            "targetChip": "Pre-BT82X",
+            "toolName": "video for Previous EVE chip",
+            "descriptionShort": "",
+            "arguments": [
+              {
+                "shortFlag": "-i",
+                "longFlag": "--input",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Input video file"
+              },
+              {
+                "shortFlag": "-o",
+                "longFlag": "--output-dir",
+                "type": "path(exists)",
+                "defaultValue": "",
+                "required": true,
+                "description": "Output folder"
+              },
+              {
+                "shortFlag": "-r",
+                "longFlag": "--resolution",
+                "type": "string",
+                "defaultValue": "800:480",
+                "required": false,
+                "description": "Output scale as width:height"
+              },
+              {
+                "shortFlag": "-t",
+                "longFlag": "--frame-rate",
+                "type": "float",
+                "defaultValue": "0",
+                "required": false,
+                "description": "Frame rate in fps (0 = keep original)"
+              },
+              {
+                "shortFlag": "-p",
+                "longFlag": "--ffmpeg-options",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Additional FFMPEG command-line options"
+              },
+              {
+                "shortFlag": "-a",
+                "longFlag": "--avg-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Average bit rate"
+              },
+              {
+                "shortFlag": "-m",
+                "longFlag": "--max-bitrate",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Maximum bit rate"
+              },
+              {
+                "shortFlag": "-b",
+                "longFlag": "--buffer-size",
+                "type": "string",
+                "defaultValue": "",
+                "required": false,
+                "description": "Video buffer size"
+              },
+              {
+                "shortFlag": "-s",
+                "longFlag": "--sample-rate",
+                "type": "choice",
+                "defaultValue": "",
+                "required": false,
+                "description": "Audio sample rate"
+              },
+              {
+                "shortFlag": "-g",
+                "longFlag": "--gen-src",
+                "type": "flag",
+                "defaultValue": "",
+                "required": false,
+                "description": "Generate sample project"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "pendingRequests": []
+}

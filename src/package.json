@@ -1,0 +1,23 @@
+{
+  "name": "eab-mcp-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "EAB MCP server for orchestrating eab_tools.exe with AI agents.",
+  "main": "dist/index.js",
+  "bin": {
+    "eab-mcp-server": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "npm run build && npm run start"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.10",
+    "typescript": "^5.8.3"
+  }
+}
