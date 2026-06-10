@@ -3,7 +3,7 @@
 EAB Commandline Interface
 =========================
 
-Auto-generated from Excel on 2026-06-09 14:55:29
+Auto-generated from Excel on 2026-06-10 16:42:45
 
 .. contents:: Table of Contents
    :local:
@@ -31,42 +31,52 @@ Compress/decompress assets
      - choice[zlib|zopfli]
      - zlib
      - 
-     - Compression library
+     - Select compressor library
    * - ``-l, --compress-level``
      - IntRange(0-9)
      - 6
      - 
-     - Compression level (0=none 9=max)
+     - Compression level from 0 to 9 [0<=x<=9]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output directory
+     - Specify the output folder path. Optional when validating only
    * - ``-n, --name``
      - string
-     - ï¿½
+     - —
      - 
      - Set output file name
    * - ``-v, --validate``
      - flag
-     - ï¿½
+     - —
      - 
      - Validate the compressed files
    * - ``-d, --decompress``
      - flag
-     - ï¿½
+     - —
      - 
      - Decompress if input files are validated
    * - ``-i, --inputs``
      - string
-     - ï¿½
+     - —
      - **REQUIRED**
-     - List of asset files separated by semicolon
+     - List of asset files separated by semicolon [required]
    * - ``-p, --pad-64``
      - flag
-     - ï¿½
+     - —
      - 
      - Align input file size to 64-byte boundary
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 bin2c (Legaxy) [Both]
 ---------------------
@@ -88,39 +98,49 @@ Convert binary to C array
      - Description
    * - ``-i, --input-file``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input binary file
+     - Path to the input binary file. [required]
    * - ``-o, --output-dir``
      - path(dir)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder. [required]
    * - ``-f, --notation``
      - choice[decimal|hexa]
      - decimal
      - 
-     - Number notation
+     - Format of array items: decimal or hexadecimal.
    * - ``-t, --type``
      - choice[byte|word|long]
-     - ï¿½
+     - —
      - 
-     - Data type per element
+     - Unsigned data type for array items: byte, word, or long.
    * - ``-e, --endian``
      - choice[little|big]
-     - ï¿½
+     - —
      - 
-     - Byte order
+     - Byte order of array items.
    * - ``-n, --num-per-line``
      - IntRange(1-9999)
      - 80
      - 
-     - Number of elements per line
+     - Number of array elements per line. [1<=x<=9999]
    * - ``-a, --array-name``
      - string
-     - ï¿½
+     - —
      - 
-     - C array name
+     - Name of the output array. Defaults to the input file base name.
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 font_info (Legaxy) [Both]
 -------------------------
@@ -142,19 +162,29 @@ Read font information
      - Description
    * - ``-i, --input-font``
      - path(exists)
-     - ï¿½
+     - —
      - 
-     - Input font file (TTF/OTF)
+     - Input font file path [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
      - Output folder
    * - ``-j, --json``
      - flag
-     - ï¿½
+     - —
      - 
      - Output in JSON format
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show help and exit.
 
 img_cvt for BT82X [BT82X]
 -------------------------
@@ -163,7 +193,7 @@ Convert images
 
 .. code-block:: console
 
-   eab_tools.exe  82ximg_cvt
+   eab_tools.exe 82x img_cvt
 
 .. list-table::
    :header-rows: 1
@@ -176,37 +206,37 @@ Convert images
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input image file
+     - Set input file [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Set output folder [required]
    * - ``-n, --output-name``
      - string
-     - ï¿½
+     - —
      - 
-     - Asset name (no extension)
+     - Set asset name (no extension)
    * - ``-f, --format``
      - string
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Bitmap format (e.g. RGB565 ARGB4 L8 ARGB8 ASTC_4X4...)
+     - Set output format (e.g. ASTC_5x5, YCBCR, LA8, etc.) YCBCR, ASTC_4x4, 5x4, 5x5, 6x5, 6x6, 8x5, 8x6, 8x8, 10x5, 10x6, 10x8, 10x10, 12x10, 12x12 ARGB8, ARGB6, RGB8, RGB6, PALETTEDARGB8, LA8, LA4, LA2, LA1 [required]
    * - ``-d, --dither-algo``
      - DitherAlgoType
      - FLOYD_STEINBERG
      - 
-     - Dithering algorithm
+     - Dithering algorithm (partial name accepted, e.g. "ostro", "jjn", "bayer4"): Error Diffusion : FLOYD_STEINBERG, FLOYD_STEINBERG_SERPENTINE, JARVIS_JUDICE_NINKE, STUCKI, ATKINSON, BURKES, SIERRA_3, SIERRA_2, SIERRA_LITE, STEVENSON_ARCE, OSTROMOUKHOV, RIEMERSMA Ordered : BAYER_2x2, BAYER_4x4, BAYER_8x8, VOID_AND_CLUSTER, DISPERSED_DOT, CLUSTERED_DOT, HALFTONE Noise : WHITE_NOISE, BLUE_NOISE Iterative : DBS (slow) None : NONE
    * - ``-e, --astc-effort``
      - choice[exhaustive|thorough|medium|fast|fastest]
      - fastest
      - 
-     - ASTC encoding effort level
+     - Set ASTC effort level
    * - ``-a, --astc-params``
      - string
-     - ï¿½
+     - —
      - 
      - Additional ASTC encoder parameters
    * - ``-x, --astcenc-path``
@@ -218,22 +248,37 @@ Convert images
      - int
      - -1
      - 
-     - Height of multi-cell bitmap (ASTC only)
+     - Height of multi-cell bitmap for ASTC only.
    * - ``-r, --alpha-area``
      - string
-     - ï¿½
+     - —
      - 
-     - LA format: alpha area as left,top,right,bottom
+     - format: Set alpha area (left,top,right,bottom)
    * - ``-l, --alpha-value``
      - int
      - 100
      - 
-     - LA format: alpha value
+     - format: Set alpha value [default: 100]
+   * - ``-Z, --zorder``
+     - IntRange(-1-255)
+     - -1
+     - 
+     - Z-order (Morton code) value (0-255). Default: -1 (disable). [-1<=x<=255]
    * - ``-g, --gen-app``
      - choice[FT4222|MPSSE]
-     - ï¿½
+     - —
      - 
-     - Generate sample application
+     - Generate sample application for FT4222/MPSSE platform
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 img_cvt for Previous EVE chip [Pre-BT82X]
 -----------------------------------------
@@ -242,7 +287,7 @@ Convert images
 
 .. code-block:: console
 
-   eab_tools.exe  pre82ximg_cvt
+   eab_tools.exe pre82x img_cvt
 
 .. list-table::
    :header-rows: 1
@@ -255,37 +300,37 @@ Convert images
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input image file
+     - Set input file [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Set output folder [required]
    * - ``-n, --output-name``
      - string
-     - ï¿½
+     - —
      - 
-     - Asset name (no extension)
+     - Set asset name (no extension)
    * - ``-f, --format``
      - string
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Bitmap format
+     - Set output format (e.g. ASTC_5x5, YCBCR, LA8, etc.) YCBCR, ASTC_4x4, 5x4, 5x5, 6x5, 6x6, 8x5, 8x6, 8x8, 10x5, 10x6, 10x8, 10x10, 12x10, 12x12 ARGB8, ARGB6, RGB8, RGB6, PALETTEDARGB8, LA8, LA4, LA2, LA1 [required]
    * - ``-d, --dither-algo``
      - DitherAlgoType
      - FLOYD_STEINBERG
      - 
-     - Dithering algorithm
+     - Dithering algorithm (partial name accepted, e.g. "ostro", "jjn", "bayer4"): Error Diffusion : FLOYD_STEINBERG, FLOYD_STEINBERG_SERPENTINE, JARVIS_JUDICE_NINKE, STUCKI, ATKINSON, BURKES, SIERRA_3, SIERRA_2, SIERRA_LITE, STEVENSON_ARCE, OSTROMOUKHOV, RIEMERSMA Ordered : BAYER_2x2, BAYER_4x4, BAYER_8x8, VOID_AND_CLUSTER, DISPERSED_DOT, CLUSTERED_DOT, HALFTONE Noise : WHITE_NOISE, BLUE_NOISE Iterative : DBS (slow) None : NONE
    * - ``-e, --astc-effort``
      - choice[exhaustive|thorough|medium|fast|fastest]
      - fastest
      - 
-     - ASTC encoding effort level
+     - Set ASTC effort level
    * - ``-a, --astc-params``
      - string
-     - ï¿½
+     - —
      - 
      - Additional ASTC encoder parameters
    * - ``-x, --astcenc-path``
@@ -297,12 +342,22 @@ Convert images
      - int
      - -1
      - 
-     - Height of multi-cell bitmap (ASTC only)
+     - Height of multi-cell bitmap for ASTC only.
    * - ``-g, --gen-app``
      - flag
-     - ï¿½
+     - —
      - 
-     - Generate sample application
+     - Generate sample application for FT4222/MPSSE platform
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 img_val for BT82X [BT82X]
 -------------------------
@@ -311,7 +366,7 @@ Validate image compatibility
 
 .. code-block:: console
 
-   eab_tools.exe  82ximg_val
+   eab_tools.exe 82x img_val
 
 .. list-table::
    :header-rows: 1
@@ -324,26 +379,36 @@ Validate image compatibility
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input image file
+     - Set input image [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output folder
+     - Set output folder
    * - ``-c, --optimize``
      - flag
-     - ï¿½
+     - —
      - 
      - Optimize image before validation
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 img_val for Previous EVE chip [Pre-BT82X]
 -----------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82ximg_val
+   eab_tools.exe pre82x img_val
 
 .. list-table::
    :header-rows: 1
@@ -356,29 +421,39 @@ img_val for Previous EVE chip [Pre-BT82X]
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input image file
+     - Set input image [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output folder
+     - Set output folder
    * - ``-e, --eve-chip``
      - string
      - BT81X
      - 
-     - Target EVE chip (BT81X / BT88X / FT8XX)
+     - Set EVE chip: FT80X, FT81X, BT88X, or BT81X [default: BT81X]
    * - ``-c, --optimize``
      - flag
-     - ï¿½
+     - —
      - 
      - Optimize image before validation
    * - ``-r, --resize``
      - flag
-     - ï¿½
+     - —
      - 
-     - Resize image if needed (only with -c)
+     - Resize image if needed (only works with -c)
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 font for BT82X [BT82X]
 ----------------------
@@ -387,7 +462,7 @@ Convert EVE fonts
 
 .. code-block:: console
 
-   eab_tools.exe  82xfont
+   eab_tools.exe 82x font
 
 .. list-table::
    :header-rows: 1
@@ -402,119 +477,129 @@ Convert EVE fonts
      - choice[legacy|ext1|ext2]
      - legacy
      - 
-     - Font structure
+     - Font structure.
    * - ``-i, --infile``
      - path
-     - ï¿½
+     - —
      - 
-     - Input font file
+     - Input font file.
    * - ``-r, --input-range``
      - string
-     - ï¿½
+     - —
      - 
-     - Input character range,e.g. U+0000-U+007F
+     - Input character range (e.g., U+0000-U+007F).
    * - ``-u, --utf8-file``
      - path
-     - ï¿½
+     - —
      - 
-     - UTF-8 file with characters to convert
+     - file PATH UTF-8 file to convert.
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output directory
+     - Output directory.
    * - ``-s, --point-size``
      - int
      - 25
      - 
-     - Font point size
+     - Font point size.
    * - ``-D, --dpi``
      - int
      - 72
      - 
-     - DPI setting
+     - setting.
    * - ``-l, --first-character``
      - int
      - 1
      - 
-     - First character code point
+     - First character code.
    * - ``-d, --address``
      - int
      - 0
      - 
-     - Start RAM address
+     - Start address.
    * - ``-m, --symbol``
      - flag
-     - ï¿½
+     - —
      - 
-     - Use symbol font encoding
+     - Symbol font encoding.
    * - ``-B, --flag-bin``
      - flag
-     - ï¿½
+     - —
      - 
-     - Binary output flag
+     - Binary output flag.
    * - ``-W, --flag-cjk``
      - flag
-     - ï¿½
+     - —
      - 
-     - Flag for CJK fonts
+     - Flag for CJK fonts.
    * - ``-R, --relocate``
      - flag
-     - ï¿½
+     - —
      - 
-     - Relocate font (relocatable binary)
+     - Relocate font.
    * - ``-S, --add-space``
      - flag
      - False
      - 
-     - Assign space character to code point 0x20
+     - Assign the space character to code point 0x20.
    * - ``-p, --gen-preview``
      - flag
-     - ï¿½
+     - —
      - 
-     - Generate preview image
+     - Generate preview.
    * - ``-g, --gen-source``
      - string
-     - ï¿½
+     - —
      - 
-     - Generate sample source for FT4222 or MPSSE
+     - Generator source: FT4222 or MPSSE.
    * - ``-E, --bitmap-format``
      - string
      - L4
      - 
-     - Bitmap format: L1,L2,L4,L8 (or combo for legacy)
+     - Bitmap format: ASTC, L1, L2, L4, L8.
    * - ``-b, --astc-block``
      - string
      - auto
      - 
-     - ASTC block footprint (ext1/ext2 only)
+     - block TEXT ASTC block footprint.
    * - ``-e, --astc-effort``
      - choice[thorough|exhaustive|medium|fast|fastest]
      - fast
      - 
-     - ASTC encoding effort (ext1/ext2 only)
+     - effort: thorough, exhaustive, medium, fast, fastest.
    * - ``-K, --extended-kerning``
      - flag
-     - ï¿½
+     - —
      - 
-     - Enable extended kerning (ext2 only)
+     - Enable extended kerning.
    * - ``-L, --ordinal-mode``
      - flag
-     - ï¿½
+     - —
      - 
-     - Ordinal (index-based) mode (ext1/ext2 only)
+     - Ordinal mode.
    * - ``-x, --astc-path``
      - path
-     - ï¿½
+     - —
      - 
-     - Path to astcenc encoder (ext1/ext2 only)
+     - Path to astcenc encoder.
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 font for Previous EVE chip [Pre-BT82X]
 --------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xfont
+   eab_tools.exe pre82x font
 
 .. list-table::
    :header-rows: 1
@@ -529,32 +614,32 @@ font for Previous EVE chip [Pre-BT82X]
      - choice[legacy|ext]
      - legacy
      - 
-     - Font structure
+     - Font structure.
    * - ``-i, --infile``
      - path(exists)
-     - ï¿½
+     - —
      - 
-     - Input font file
+     - Input font file.
    * - ``-u, --utf8-file``
      - path
-     - ï¿½
+     - —
      - 
-     - UTF-8 file with characters to convert
+     - file PATH UTF-8 file to convert.
    * - ``-r, --input-ranges``
      - string
-     - ï¿½
+     - —
      - 
-     - Character range,e.g. U+0000-U+007F
+     - Character range: U+xxxx-U+xxxx.
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output directory
+     - Output directory.
    * - ``-s, --point-size``
      - int
      - 20
      - 
-     - Font point size
+     - Font point size.
    * - ``-D, --dpi``
      - int
      - 72
@@ -564,57 +649,57 @@ font for Previous EVE chip [Pre-BT82X]
      - int
      - 1
      - 
-     - First character code point
+     - First character code.
    * - ``-d, --address``
      - int
      - 0
      - 
-     - Font RAM address
+     - Start address.
    * - ``-c, --command``
      - choice[setfont|setfont2]
      - setfont2
      - 
-     - Coprocessor command to use
+     - Coprocessor command.
    * - ``-m, --symbol``
      - flag
-     - ï¿½
+     - —
      - 
-     - Use symbol font encoding
+     - Symbol font encoding.
    * - ``-E, --bitmap-format``
      - string
      - L4
      - 
-     - Bitmap format: L1,L2,L4,L8,ASTC
+     - Bitmap format: ASTC, L1, L2, L4, L8.
    * - ``-S, --add-space``
      - flag
      - False
      - 
-     - Fix space character at code point 0x20
+     - Assign the space character to code point 0x20.
    * - ``-N, --bt817-escape-line-feed``
      - flag
-     - ï¿½
+     - —
      - 
-     - Escape line feed character for BT817
+     - Escape line feed for BT817.
    * - ``-p, --gen-preview``
      - flag
-     - ï¿½
+     - —
      - 
-     - Generate preview image
+     - Generate preview.
    * - ``-g, --gen-source``
      - flag
-     - ï¿½
+     - —
      - 
-     - Generate source file
+     - Generator source: FT4222 or MPSSE.
    * - ``-b, --astc-block``
      - string
      - auto
      - 
-     - ASTC block footprint (ext only)
+     - block TEXT ASTC block footprint.
    * - ``-e, --astc-effort``
      - choice[thorough|exhaustive|medium|fast|fastest]
      - fast
      - 
-     - ASTC encoding effort (ext only)
+     - effort: thorough, exhaustive, medium, fast, fastest.
    * - ``-x, --astc-encoder``
      - path
      - astcenc.exe
@@ -622,14 +707,24 @@ font for Previous EVE chip [Pre-BT82X]
      - Path to ASTC encoder (ext only)
    * - ``-L, --ordinal-mode``
      - flag
-     - ï¿½
+     - —
      - 
-     - Ordinal (index-based) mode (ext only)
+     - Ordinal mode.
    * - ``-R, --ram-address``
      - flag
-     - ï¿½
+     - —
      - 
-     - Use RAM address mode (ext only)
+     - Use RAM address.
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 animation for BT82X [BT82X]
 ---------------------------
@@ -638,7 +733,7 @@ Convert GIF animation
 
 .. code-block:: console
 
-   eab_tools.exe  82xanimation
+   eab_tools.exe 82x animation
 
 .. list-table::
    :header-rows: 1
@@ -651,24 +746,24 @@ Convert GIF animation
      - Description
    * - ``(arg), gif_file``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
      - Input GIF animation file
    * - ``-o, --output-folder``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder path
+     - Output folder path [required]
    * - ``-n, --output-name``
      - string
      - output
      - 
-     - Asset name (no extension)
+     - Set asset name (no extension)
    * - ``-e, --astc-effort``
      - choice[thorough|exhaustive|medium|fast|fastest]
      - fastest
      - 
-     - ASTC encoding effort
+     - ASTC encoding effort level
    * - ``-f, --astc-block``
      - choice
      - 8x8
@@ -678,10 +773,10 @@ Convert GIF animation
      - string
      - auto
      - 
-     - Tile size: not apply,auto,or e.g. 3x4
+     - Tile size, "not apply", "auto", or e.g., 3x4
    * - ``-x, --astcenc``
      - path
-     - ï¿½
+     - —
      - 
      - Path to astcenc.exe
    * - ``-v, --address-value``
@@ -691,21 +786,31 @@ Convert GIF animation
      - Memory address value (must be multiple of 4)
    * - ``-r, --reloc``
      - flag
-     - ï¿½
+     - —
      - 
      - Enable relocation
    * - ``-g, --gen-source``
      - choice[FT4222|MPSSE]
-     - ï¿½
+     - —
      - 
-     - Generate source file for FT4222 or MPSSE
+     - Generate source file for FT4222 or MPSSE platforms
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 animation for Previous EVE chip [Pre-BT82X]
 -------------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xanimation
+   eab_tools.exe pre82x animation
 
 .. list-table::
    :header-rows: 1
@@ -718,24 +823,24 @@ animation for Previous EVE chip [Pre-BT82X]
      - Description
    * - ``(arg), gif_file``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
      - Input GIF animation file
    * - ``-o, --output-folder``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder path [required]
    * - ``-n, --output-name``
      - string
      - output
      - 
-     - Asset name (no extension)
+     - Set asset name (no extension)
    * - ``-e, --astc-effort``
      - choice[thorough|exhaustive|medium|fast|fastest]
      - fastest
      - 
-     - ASTC encoding effort
+     - ASTC encoding effort level
    * - ``-f, --astc-block``
      - choice
      - 8x8
@@ -745,27 +850,37 @@ animation for Previous EVE chip [Pre-BT82X]
      - string
      - auto
      - 
-     - Tile size: not apply,auto,or e.g. 2x2
+     - Tile size, "not apply", "auto", or e.g., 3x4
    * - ``-x, --astc-encode``
      - path(exists)
      - astcenc.exe
      - 
-     - Path to ASTC encoder
+     - Path to astc encoder
    * - ``-a, --memory-type``
      - choice[FLASH|RAM_G]
      - FLASH
      - 
-     - Memory device type
+     - Memory device: RAM_G or FLASH
    * - ``-v, --address-value``
      - int
      - 0
      - 
-     - Address value (must be multiple of 64)
+     - Memory address value (must be multiple of 4)
    * - ``-g, --gen-app``
      - flag
      - False
      - 
      - Generate sample application
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 flash_gen for BT82X [BT82X]
 ---------------------------
@@ -774,7 +889,7 @@ Build flash image
 
 .. code-block:: console
 
-   eab_tools.exe  82xflash_gen
+   eab_tools.exe 82x flash_gen
 
 .. list-table::
    :header-rows: 1
@@ -787,51 +902,61 @@ Build flash image
      - Description
    * - ``(arg), input_files``
      - path (multiple)
-     - ï¿½
+     - —
      - 
      - Input asset files (positional; multiple allowed)
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Set output folder [required]
    * - ``-n, --output-name``
      - string
      - flash
      - 
-     - Output flash image name
+     - Set output name (default: flash)
    * - ``-b, --blob``
      - path
-     - ï¿½
+     - —
      - 
-     - Blob file path
+     - Set blob file
    * - ``-d, --gen-edf``
      - flag
-     - ï¿½
+     - —
      - 
      - Generate EDF block
    * - ``-k, --no-align``
      - flag
-     - ï¿½
+     - —
      - 
-     - Disable automatic alignment
+     - Disable alignment
    * - ``-I, --input-list``
      - path
-     - ï¿½
+     - —
      - 
-     - Text file listing all input asset files
+     - Path to a text file listing all input files
    * - ``-g, --gen-source``
      - string
      - FT4222
      - 
-     - Generator source: FT4222 or MPSSE
+     - Generator source: FT4222 or MPSSE.
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 flash_gen for Previous EVE chip [Pre-BT82X]
 -------------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xflash_gen
+   eab_tools.exe pre82x flash_gen
 
 .. list-table::
    :header-rows: 1
@@ -844,39 +969,49 @@ flash_gen for Previous EVE chip [Pre-BT82X]
      - Description
    * - ``(arg), input_files``
      - path (multiple)
-     - ï¿½
+     - —
      - 
      - Input asset files (positional; multiple allowed)
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Set output folder [required]
    * - ``-n, --output-name``
      - string
      - flash
      - 
-     - Output flash image name
+     - Set output name (default: flash)
    * - ``-b, --blob``
      - path
-     - ï¿½
+     - —
      - 
-     - Blob file path
+     - Set blob file
    * - ``-d, --gen-edf``
      - flag
-     - ï¿½
+     - —
      - 
      - Generate EDF block
    * - ``-k, --no-align``
      - flag
-     - ï¿½
+     - —
      - 
-     - Disable automatic alignment
+     - Disable alignment
    * - ``-I, --input-list``
      - path
-     - ï¿½
+     - —
      - 
-     - Text file listing all input asset files
+     - Path to a text file listing all input files
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 flash_prog for BT82X [BT82X]
 ----------------------------
@@ -885,7 +1020,7 @@ Program SPI flash
 
 .. code-block:: console
 
-   eab_tools.exe  82xflash_prog
+   eab_tools.exe 82x flash_prog
 
 .. list-table::
    :header-rows: 1
@@ -908,57 +1043,57 @@ Program SPI flash
      - SPI clock frequency in MHz (1-30)
    * - ``--detect``
      - choice[all|safe]
-     - ï¿½
+     - —
      - 
      - Detect flash chip (safe = no write)
    * - ``--check-type``
      - flag
-     - ï¿½
+     - —
      - 
      - Check flash chip type (NOR / NAND)
    * - ``--erase``
      - flag
-     - ï¿½
+     - —
      - 
      - Erase entire flash chip
    * - ``--update``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Update file to flash (erase then write)
    * - ``--update-verify``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Update flash then verify
    * - ``--program``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Program file onto factory-state flash
    * - ``--verify``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Compare flash content with file
    * - ``--read``
      - path
-     - ï¿½
+     - —
      - 
      - Dump flash content to file
    * - ``--readinfo``
      - flag
-     - ï¿½
+     - —
      - 
      - Retrieve flash chip information
    * - ``--readsfdp``
      - flag
-     - ï¿½
+     - —
      - 
      - Read SFDP block
    * - ``--tx``
      - string
-     - ï¿½
+     - —
      - 
      - Send raw flash command
    * - ``--rx``
@@ -968,32 +1103,32 @@ Program SPI flash
      - Expected response length for --tx command
    * - ``--write-nand``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Write file to NAND flash
    * - ``--scan-nand``
      - flag
-     - ï¿½
+     - —
      - 
      - Scan NAND flash for bad blocks
    * - ``--sanitize-nand``
      - flag
-     - ï¿½
+     - —
      - 
      - Sanitize NAND flash bad blocks
    * - ``--map-nand``
      - int int
-     - ï¿½
+     - —
      - 
      - Map bad block to good block
    * - ``--offset``
      - int
-     - ï¿½
+     - —
      - 
      - Start offset address
    * - ``--length``
      - string
-     - ï¿½
+     - —
      - 
      - Read length (4096-byte aligned or end)
    * - ``--verbose``
@@ -1001,13 +1136,23 @@ Program SPI flash
      - False
      - 
      - Print additional messages
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 flash_prog for Previous EVE chip [Pre-BT82X]
 --------------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xflash_prog
+   eab_tools.exe pre82x flash_prog
 
 .. list-table::
    :header-rows: 1
@@ -1032,60 +1177,60 @@ flash_prog for Previous EVE chip [Pre-BT82X]
      - choice[BT815/6|BT817/8]
      - BT815/6
      - 
-     - Target EVE chip generation
+     - chip [BT815/6|BT817/8] EVE chip generation.
    * - ``--detect``
      - choice[all|safe]
-     - ï¿½
+     - —
      - 
      - Detect flash chip (safe = no write)
    * - ``--erase``
      - flag
-     - ï¿½
+     - —
      - 
      - Erase entire flash chip
    * - ``--newblob``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Write blob file into flash
    * - ``--update``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Write file to flash (erase then write)
    * - ``--update-verify``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Write file to flash and verify
    * - ``--program``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Program file to factory-state flash
    * - ``--read``
      - path
-     - ï¿½
+     - —
      - 
      - Dump flash content to file
    * - ``--verify``
      - path(exists)
-     - ï¿½
+     - —
      - 
      - Verify flash content against file
    * - ``--readinfo``
      - flag
-     - ï¿½
+     - —
      - 
      - Read flash chip information
    * - ``--readsfdp``
      - flag
-     - ï¿½
+     - —
      - 
      - Read SFDP block
    * - ``--tx``
      - string
-     - ï¿½
+     - —
      - 
      - Send raw flash command
    * - ``--rx``
@@ -1095,19 +1240,29 @@ flash_prog for Previous EVE chip [Pre-BT82X]
      - Expected response length for --tx command
    * - ``--offset``
      - int
-     - ï¿½
+     - —
      - 
      - Start offset address
    * - ``--length``
      - string
-     - ï¿½
+     - —
      - 
      - Read length (4096-byte aligned or end)
    * - ``--chip-id``
      - flag
-     - ï¿½
+     - —
      - 
      - Read chip ID
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 disassembler for BT82X [BT82X]
 ------------------------------
@@ -1116,7 +1271,7 @@ Disassemble EVE commands
 
 .. code-block:: console
 
-   eab_tools.exe  82xdisassembler
+   eab_tools.exe 82x disassembler
 
 .. list-table::
    :header-rows: 1
@@ -1129,26 +1284,36 @@ Disassemble EVE commands
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input binary file to disassemble
+     - Input file to disassemble. [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder. [required]
    * - ``-d, --detail``
      - flag
-     - ï¿½
+     - —
      - 
-     - Enable detailed output format
+     - Set detailed output format.
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 disassembler for Previous EVE chip [Pre-BT82X]
 ----------------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xdisassembler
+   eab_tools.exe pre82x disassembler
 
 .. list-table::
    :header-rows: 1
@@ -1161,24 +1326,34 @@ disassembler for Previous EVE chip [Pre-BT82X]
      - Description
    * - ``-i, --input-file``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input binary file to disassemble
+     - Input file to disassemble. [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder. [required]
    * - ``-c, --chip``
      - string
      - BT81X
      - 
-     - Target EVE chip (BT81X / BT88X / FT8XX)
+     - Set EVE chip: BT81X, FT81X, or FT80X. [default: BT81X]
    * - ``-d, --detail``
      - flag
-     - ï¿½
+     - —
      - 
-     - Enable detailed output format
+     - Set detailed output format.
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 video for BT82X [BT82X]
 -----------------------
@@ -1187,7 +1362,7 @@ Convert video
 
 .. code-block:: console
 
-   eab_tools.exe  82xvideo
+   eab_tools.exe 82x video
 
 .. list-table::
    :header-rows: 1
@@ -1200,71 +1375,81 @@ Convert video
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input video file
+     - Input video file [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder [required]
    * - ``-r, --resolution``
      - string
      - 1920:1200
      - 
-     - Output resolution as width:height
+     - Scale format: <width>:<height> [default: 1920:1200]
    * - ``-t, --frame-rate``
      - float
      - 0
      - 
-     - Frame rate in fps (0 = keep original)
+     - Frame rate (fps), use 0 to keep original
    * - ``-a, --avg-bitrate``
      - string
-     - ï¿½
+     - —
      - 
-     - Average bit rate
+     - Average bit rate (optional)
    * - ``-m, --max-bitrate``
      - string
-     - ï¿½
+     - —
      - 
-     - Maximum bit rate
+     - Max bit rate (optional)
    * - ``-b, --buffer-size``
      - string
-     - ï¿½
+     - —
      - 
-     - Video buffer size
+     - Video buffer size (optional)
    * - ``-f, --audio-format``
      - choice
      - 3
      - 
-     - Audio format (0=LINEAR 1=ULAW 2=ADPCM 3=S16 4=S16S)
+     - Audio format (0-LINEAR, 1-ULAW, 2-ADPCM, 3-S16, 4-S16S) [default: 3]
    * - ``-s, --sample-rate``
      - int
-     - ï¿½
+     - —
      - 
-     - Audio sample rate
+     - Audio sample rate. Use 0 to keep original,
    * - ``-c, --channel``
      - choice[mix|left|right]
-     - ï¿½
+     - —
      - 
-     - Audio channel selection
+     - Audio channel
    * - ``-p, --ffmpeg-options``
      - string
-     - ï¿½
+     - —
      - 
      - Additional FFMPEG command-line options
    * - ``-g, --gen-app``
      - choice[FT4222|MPSSE]
-     - ï¿½
+     - —
      - 
-     - Generate sample project
+     - Generate sample project for FT4222/MPSSE platform
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 video for Previous EVE chip [Pre-BT82X]
 ---------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xvideo
+   eab_tools.exe pre82x video
 
 .. list-table::
    :header-rows: 1
@@ -1277,54 +1462,64 @@ video for Previous EVE chip [Pre-BT82X]
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input video file
+     - Input video file [required]
    * - ``-o, --output-dir``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder [required]
    * - ``-r, --resolution``
      - string
      - 800:480
      - 
-     - Output scale as width:height
+     - Scale format: <width>:<height> [default: 1920:1200]
    * - ``-t, --frame-rate``
      - float
      - 0
      - 
-     - Frame rate in fps (0 = keep original)
+     - Frame rate (fps), use 0 to keep original
    * - ``-p, --ffmpeg-options``
      - string
-     - ï¿½
+     - —
      - 
      - Additional FFMPEG command-line options
    * - ``-a, --avg-bitrate``
      - string
-     - ï¿½
+     - —
      - 
-     - Average bit rate
+     - Average bit rate (optional)
    * - ``-m, --max-bitrate``
      - string
-     - ï¿½
+     - —
      - 
-     - Maximum bit rate
+     - Max bit rate (optional)
    * - ``-b, --buffer-size``
      - string
-     - ï¿½
+     - —
      - 
-     - Video buffer size
+     - Video buffer size (optional)
    * - ``-s, --sample-rate``
      - choice
-     - ï¿½
+     - —
      - 
-     - Audio sample rate
+     - Audio sample rate. Use 0 to keep original,
    * - ``-g, --gen-src``
      - flag
-     - ï¿½
+     - —
      - 
      - Generate sample project
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 audio for BT82X [BT82X]
 -----------------------
@@ -1333,7 +1528,7 @@ Convert audio
 
 .. code-block:: console
 
-   eab_tools.exe  82xaudio
+   eab_tools.exe 82x audio
 
 .. list-table::
    :header-rows: 1
@@ -1346,24 +1541,24 @@ Convert audio
      - Description
    * - ``-i, --infile``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input audio file
+     - Input audio file [required]
    * - ``-o, --outfolder``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder [required]
    * - ``-s, --sample-rate``
      - int
      - 0
      - 
-     - Output sample rate (0 = keep original)
+     - Sample rate (0 or one of: 8000, 11025, 16000, 22050, 32000, 37800, 44056, 44100, 48000) [default: 0]
    * - ``-c, --container``
      - choice[wav|raw]
      - wav
      - 
-     - Output container format
+     - Container format
    * - ``-m, --channel``
      - choice[mix|left|right]
      - mix
@@ -1371,26 +1566,36 @@ Convert audio
      - Audio channel selection
    * - ``-r, --remove-list-chunk``
      - flag
-     - ï¿½
+     - —
      - 
-     - Remove LIST chunk from WAV output
+     - Remove LIST chunk from WAV
    * - ``-p, --ffmpeg-options``
      - string
-     - ï¿½
+     - —
      - 
      - Additional FFMPEG command-line options
    * - ``-g, --gen-src``
      - choice[FT4222|MPSSE]
-     - ï¿½
+     - —
      - 
-     - Generate sample application
+     - Generate sample application for FT4222/MPSSS platform
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 audio for Previous EVE chip [Pre-BT82X]
 ---------------------------------------
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xaudio
+   eab_tools.exe pre82x audio
 
 .. list-table::
    :header-rows: 1
@@ -1403,34 +1608,44 @@ audio for Previous EVE chip [Pre-BT82X]
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input audio file
+     - Input auido file [required]
    * - ``-o, --output``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Output folder [required]
    * - ``-s, --sample-rate``
      - choice
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Audio sample rate (must match valid rates)
+     - Sample rate (0 or one of: 8000, 11025, 16000, 22050, 32000, 37800, 44056, 44100, 48000) [default: 0]
    * - ``-w, --writehdr``
      - flag
-     - ï¿½
+     - —
      - 
-     - Write header (output .mov) ï¿½ not suitable for EVE
+     - Write header (output .mov). Not suitable for EVE usage
    * - ``-p, --ffmpeg-options``
      - string
-     - ï¿½
+     - —
      - 
      - Additional FFMPEG command-line options
    * - ``-g, --gen-app``
      - flag
-     - ï¿½
+     - —
      - 
      - Generate sample application
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 raw_viewer for BT82X [BT82X]
 ----------------------------
@@ -1439,7 +1654,7 @@ View RAW image
 
 .. code-block:: console
 
-   eab_tools.exe  82xraw_viewer
+   eab_tools.exe 82x raw_viewer
 
 .. list-table::
    :header-rows: 1
@@ -1452,29 +1667,39 @@ View RAW image
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input raw image file
+     - Input raw pixels to visualize [required]
    * - ``-l, --palette``
      - path(exists)
-     - ï¿½
+     - —
      - 
-     - LUT/palette file for Paletted formats
+     - Input palette LUT file
    * - ``-f, --bitmap-format``
      - string
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Target bitmap format
+     - Bitmap format of raw pixels (e.g., ARGB1555, L8, PALETTED565...) [required]
    * - ``-s, --bitmap-size``
      - string
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Bitmap size as WxH (e.g. 320x240)
+     - Set bitmap width x height, ex: 150x120 [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output directory
+     - Set output folder to save PNG
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 font_encode for BT82X [BT82X]
 -----------------------------
@@ -1483,7 +1708,7 @@ Encode text by font map
 
 .. code-block:: console
 
-   eab_tools.exe  82xfont_encode
+   eab_tools.exe 82x font_encode
 
 .. list-table::
    :header-rows: 1
@@ -1496,24 +1721,34 @@ Encode text by font map
      - Description
    * - ``-i, --input``
      - string
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Text string or path to UTF-8 text file
+     - Text or path to UTF-8 text file to convert. [required]
    * - ``-j, --json``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - JSON config file from font conversion
+     - Path to json file from fnt_cvt. [required]
    * - ``-u, --unknown-text``
      - string
-     - ï¿½
+     - —
      - 
-     - Replacement text for unknown characters (max 16 chars)
+     - Text to replace unknown characters (max 16 characters).
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output folder
+     - Output folder (optional).
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 jpeg_optimize for Previous EVE chip [Pre-BT82X]
 -----------------------------------------------
@@ -1522,7 +1757,7 @@ Optimize JPEG
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xjpeg_optimize
+   eab_tools.exe pre82x jpeg_optimize
 
 .. list-table::
    :header-rows: 1
@@ -1535,24 +1770,34 @@ Optimize JPEG
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input JPEG file
+     - Input JPEG file [required]
    * - ``-o, --output-dir``
      - path
-     - ï¿½
+     - —
      - 
-     - Output folder
+     - Set output folder
    * - ``-l, --gray``
      - flag
-     - ï¿½
+     - —
      - 
-     - Convert image to grayscale
+     - Convert to grayscale
    * - ``-p, --print-console``
      - flag
-     - ï¿½
+     - —
      - 
      - Print output to stdout instead of saving
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
 fwtouch for Previous EVE chip [Pre-BT82X]
 -----------------------------------------
@@ -1561,7 +1806,7 @@ Customize touch firmware
 
 .. code-block:: console
 
-   eab_tools.exe  pre82xfwtouch
+   eab_tools.exe pre82x fwtouch
 
 .. list-table::
    :header-rows: 1
@@ -1574,17 +1819,27 @@ Customize touch firmware
      - Description
    * - ``-i, --input``
      - path(exists)
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Input touch firmware file
+     - Set input C source file [required]
    * - ``-o, --output``
      - path
-     - ï¿½
+     - —
      - **REQUIRED**
-     - Output folder
+     - Set output folder [required]
    * - ``-c, --eve-chip``
      - string
      - BT81X
      - 
-     - Target EVE chip (BT81X / BT88X / FT8XX)
+     - Chip select [default: BT81X]
+   * - ``--version``
+     - —
+     - —
+     - 
+     - Show the version and exit.
+   * - ``-h, --help``
+     - —
+     - —
+     - 
+     - Show the help and exit.
 
