@@ -19,13 +19,13 @@ This helps with:
 
 ## Core Features
 
-- Automatic MCP tool descriptors generated from the tool schema
-- Support for both BT82X and legacy command families
-- Input binding from structured arguments to CLI flags/positionals
-- Server-level runtime controls such as `chip` (`82x` / `pre82x`), `$dry_run`, `$debug`, `$timeout_ms`, and `confirmed`
-- Safety gating for high-danger tools
-- Live tool reload support
-- Structured logging and command history support
+- **Typed per-command tools** — every EAB command is published as its own MCP tool (`eab_*`) with a JSON schema generated from `src/generated_eab_tools_cli_reference.csv` (option names, types, enums, defaults, required flags)
+- **Natural-language assistant** (BT820-MCP style) — `ask_eab`, `suggest_eab_command`, `explain_eab_command` and `find_relevant_eab_tool` let agents discover the right command from a plain-English request
+- Support for both `82x` (BT82X) and `pre82x` (legacy) command families through a `chip_gen` selector
+- Input binding from structured arguments (snake_case) to CLI flags / positionals
+- **Mandatory confirmation flow** — every tool always returns a preview + `requestId`; the CLI is only invoked through `execute_eab_tool_call` with `confirm=true` after the user approves. `update_eab_tool_call` lets you add / remove / change options before running
+- Automatic path discovery / validation for `eab_tools.exe`
+- Structured logging and command history in `messages.json`
 
 ## Quick Start
 
@@ -75,18 +75,116 @@ Use the snippets in [MCP Client configuration](#mcp-client-configuration).
 ### 5) Try a quick prompt
 
 - `List EAB available tools`
-- `Show inputs for bt82x compression tool`
-- `Run bt82x bin2c with a sample file`
+- `Ask which tool converts an image for BT82X`
+- `Convert image.png to RGB565 with the eab_img_cvt tool`
+- `Explain the img_cvt command`
 
 ## Available Tools
 
-Please check tools list defined in docs/eab_tools_cli_reference.xlsm
+The full CLI reference lives in `docs/eab_tools_cli_reference.xlsm`. The MCP server exposes it through the following tools:
+
+### Generic tools
+
+| Tool | Purpose |
+|---|---|
+| `list_eab_catalog` | List every command, target chip, and option loaded from the CSV |
+| `prepare_eab_tool_call` | Validate `EAB_TOOL_PATH`, build a raw CLI preview, and create a confirmation request |
+| `update_eab_tool_call` | Modify a pending request's options (add / change / remove) and re-preview before running |
+| `execute_eab_tool_call` | Final gate — run a prepared request only after the user approves (`confirm: true`) |
+
+### Typed per-command tools (`eab_<command>`)
+
+Each tool accepts structured options (snake_case keys), an optional `chip_gen` (`82x` / `pre82x`) and an optional `EAB_TOOL_PATH`. Typed tools **never run the CLI directly** — they return a preview + `requestId`, and execution always requires a final user confirmation.
+
+| Tool | Command | Chips |
+|---|---|---|
+| `eab_animation` | Convert a GIF to an EVE ASTC animation asset | 82x, pre82x |
+| `eab_audio` | Convert audio to an EVE-compatible format | 82x, pre82x |
+| `eab_bin2c` | Convert a binary file to a C array source | Both (no `chip_gen`) |
+| `eab_compress` | Compress/decompress assets (zlib / zopfli) | Both (no `chip_gen`) |
+| `eab_disassembler` | Disassemble an EVE display-list binary | 82x, pre82x |
+| `eab_flash_gen` | Pack assets into a single flash image | 82x, pre82x |
+| `eab_flash_prog` | Program / verify / read SPI flash over USB | 82x, pre82x |
+| `eab_font` | Convert a TTF/OTF font to an EVE font asset | 82x, pre82x |
+| `eab_font_encode` | Encode text using a generated font map (JSON) | 82x |
+| `eab_font_info` | Read metadata from an EVE font file | Both (no `chip_gen`) |
+| `eab_fwtouch` | Customize legacy touch firmware | pre82x |
+| `eab_img_cvt` | Convert an image to an EVE bitmap format | 82x, pre82x |
+| `eab_img_val` | Validate image compatibility | 82x, pre82x |
+| `eab_jpeg_optimize` | Re-encode a JPEG at a target quality | pre82x |
+| `eab_raw_viewer` | Visualize a raw pixel buffer (→ PNG) | 82x |
+| `eab_video` | Convert video to an EVE MJPEG stream | 82x, pre82x |
+
+### Natural-language tools
+
+| Tool | Purpose |
+|---|---|
+| `ask_eab` | Ask in plain English which EAB command to use; returns ranked matches with scores, required flags, examples, and a suggested next step |
+| `suggest_eab_command` | Turn a sentence into a concrete command + the MCP tool to call |
+| `explain_eab_command` | Full reference for one command: description, chip, every option, and an example invocation |
+| `find_relevant_eab_tool` | Recommend the best command(s) for a task, with a reason |
 
 ## Usage Examples
 
-### Compress assets for BT82X
+> All examples assume the server is registered in your MCP client. Typed tools always return a **preview + `requestId`** and **never run the CLI directly**. Execution requires an explicit final confirmation through `execute_eab_tool_call`.
 
-Use bt82x to compress one or more asset files.
+### Ask which tool to use (natural language)
+
+`ask_eab` with `query = "convert an image to RGB565"` returns `img_cvt` as the best match, together with its required flags and an example invocation.
+
+### Suggest a command from a sentence
+
+`suggest_eab_command` with `request = "Convert this PNG to ARGB8 for BT82X"` suggests the `eab_img_cvt` tool and shows the exact command to run.
+
+### Explain a command
+
+`explain_eab_command` with `command = "img_cvt"` returns the chip generation (`82x`), every option (flag, type, default, required), and the example invocation:
+
+```text
+eab_tools.exe 82x img_cvt --input <input> --output-dir <output-dir> --format <format>
+```
+
+### Convert an image (typed tool — mandatory confirmation flow)
+
+Step 1 — build the command and get a preview (`eab_img_cvt`):
+
+```text
+{
+  "EAB_TOOL_PATH": "C:\\Program Files\\EAB\\tools\\eab_tools.exe",
+  "input": "assets/logo.png",
+  "output_dir": "./out",
+  "format": "RGB565",
+  "chip_gen": "82x"
+}
+```
+
+This ALWAYS returns `status: "confirmation_required"` with a `requestId`, the full command preview, and a prompt asking the user whether the options are OK.
+
+Step 2 — adjust options if needed (`update_eab_tool_call`). For example, switch the format and add an output name:
+
+```text
+{
+  "requestId": "<requestId from step 1>",
+  "options": { "format": "ARGB8", "output_name": "logo" }
+}
+```
+
+Returns the updated preview (`--format ARGB8 --output-name logo`).
+
+Step 3 — run only after the user confirms (`execute_eab_tool_call`):
+
+```text
+{
+  "requestId": "<requestId from step 1>",
+  "confirm": true
+}
+```
+
+The CLI is never invoked unless this final step runs with `confirm: true`.
+
+### Compress assets
+
+`eab_compress` — a legacy "Both" command, so it has no `chip_gen`:
 
 ```text
 {
@@ -99,9 +197,9 @@ Use bt82x to compress one or more asset files.
 }
 ```
 
-### Convert binary data to C array
+### Convert binary data to a C array
 
-Use bt82x to generate `.c`/`.h` code of a binary file.
+`eab_bin2c`:
 
 ```text
 {
@@ -115,24 +213,28 @@ Use bt82x to generate `.c`/`.h` code of a binary file.
 
 ### Flash with explicit confirmation
 
-High-risk tools like `bt82x_flash_prog` or `legacy_flash_prog` may require explicit confirmation.
+High-risk tools such as `eab_flash_prog` are always gated: build a preview with `eab_flash_prog`, adjust options with `update_eab_tool_call` if needed, and run with `execute_eab_tool_call` after the user approves:
 
 ```text
 {
-  "input_file": "./out/firmware.img",
-  "confirmed": true,
-  "chip": "82x"
+  "chip_gen": "82x",
+  "module": "FT4222",
+  "update": "./out/flash.bin"
 }
 ```
 
+Then `execute_eab_tool_call` with `confirm: true` after the user approves the preview.
+
 ### Switch chip families
 
-For tools supporting both chip families:
+For commands that support both generations, use `chip_gen`:
 
 ```text
 {
-  "chip": "pre82x",
-  "input_file": "./assets/splash.raw"
+  "chip_gen": "pre82x",
+  "input": "./assets/splash.png",
+  "output_dir": "./out",
+  "format": "L4"
 }
 ```
 
@@ -418,6 +520,17 @@ In Windsurf MCP configuration, use the universal config.
 ### Generic MCP config variants
 
 Some clients use a top-level `servers` key instead of `mcpServers`. Reuse the same `node` command, args.
+
+## Testing
+
+A self-contained E2E test suite (`scripts/run-e2e-tests.mjs`) spawns the built server, performs the MCP handshake, and asserts the tool registry, natural-language ranking, typed-tool schemas, and the two-step execution flow. It writes the results to `test.md`.
+
+```bash
+npm --prefix src run build
+node scripts/run-e2e-tests.mjs
+```
+
+See `test.md` for the latest recorded results.
 
 ## Contributing
 

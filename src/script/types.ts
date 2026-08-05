@@ -23,6 +23,8 @@ export interface CatalogArgument {
   description: string;
 }
 
+export type ChipGen = '82x' | 'pre82x';
+
 export interface CatalogEntry {
   toolType: string;
   targetChip: string;
@@ -30,7 +32,35 @@ export interface CatalogEntry {
   descriptionShort: string;
   command: string;
   commandName: string;
+  /** Chip generation prefix found in the command, e.g. "82x" for "eab_tools.exe 82x img_cvt". */
+  chipGen?: ChipGen;
   arguments: CatalogArgument[];
+}
+
+/** A single MCP tool definition (name + description + JSON schema). */
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export interface CatalogSearchHit {
+  entry: CatalogEntry;
+  score: number;
+  matchedOn: string[];
+}
+
+export interface IntentAnalysis {
+  isImage: boolean;
+  isFont: boolean;
+  isAudio: boolean;
+  isVideo: boolean;
+  isAnimation: boolean;
+  isFlash: boolean;
+  isCompress: boolean;
+  isConvert: boolean;
+  isDisassemble: boolean;
+  isHelp: boolean;
 }
 
 export interface MessageRecord {
@@ -47,6 +77,10 @@ export interface PendingRequest {
   commandName: string;
   toolPath?: string;
   cliArgs: string[];
+  /** Structured options (snake_case keys) used to build cliArgs. Present for typed eab_* requests. */
+  options?: Record<string, unknown>;
+  /** Chip generation prefix (82x / pre82x) when the command is chip-specific. */
+  chipGen?: string;
   summary: string;
   confirmationRequired: boolean;
   catalogEntry?: CatalogEntry;

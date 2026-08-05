@@ -1,23 +1,52 @@
 # EAB MCP Server (Source)
 
-A small Node.js/TypeScript MCP server that wraps `eab_tools.exe` for AI-agent-safe execution.
+A Node.js/TypeScript MCP server that wraps `eab_tools.exe` for AI-agent-safe execution.
 
-It loads command metadata from `generated_eab_tools_cli_reference.csv`, exposes MCP tools for listing and running commands, and logs activity to `messages.json`.
+It loads command metadata from `generated_eab_tools_cli_reference.csv`, exposes **typed per-command tools**, a **natural-language assistant** (inspired by the BT820 MCP server), and logs activity to `messages.json`.
+
+## Architecture
+
+```
+src/script/
+  catalog.ts        ← CSV parsing, command groups, CLI arg builder
+  toolRegistry.ts   ← generates one typed MCP tool per EAB command (eab_*)
+  nl.ts             ← natural-language search / intent / explain / recommend
+  pathResolver.ts   ← eab_tools.exe discovery + validation
+  messages.ts       ← activity log + pending-request persistence
+  types.ts
+  index.ts          ← MCP server entry, tool registry, dispatch
+```
 
 ## What it provides
 
-- Catalog loading for EAB CLI commands (`script/catalog.ts`)
-- Path discovery/validation for `eab_tools.exe` (`script/pathResolver.ts`)
-- Two-step execution flow:
-  - `prepare_eab_tool_call` (validate + preview + confirmation request)
-  - `execute_eab_tool_call` (run only after explicit confirmation)
-- Message + pending-request persistence (`script/messages.ts`)
+- **Typed tools per command** — every EAB command gets its own MCP tool with a JSON schema derived from the CSV (option names, types, enums, defaults, required). Typed tools NEVER run the CLI directly: they return a preview + `requestId`, and execution always requires a final user confirmation.
+- **Mandatory confirmation flow** — prepare → (optional) `update_eab_tool_call` to add/remove/change options → `execute_eab_tool_call` with `confirm=true` to actually run `eab_tools.exe`.
+- **Natural language (like BT820 MCP)** — `ask_eab` answers task questions by scoring the catalog; `suggest_eab_command` maps a sentence to the right tool; `explain_eab_command` and `find_relevant_eab_tool` provide reference/recommendations.
+- **Generic tools** — `list_eab_catalog`, `prepare_eab_tool_call` (preview + confirmation request), `update_eab_tool_call` (edit options of a pending request), `execute_eab_tool_call` (run only after explicit confirmation).
+- **Path discovery/validation** for `eab_tools.exe` (`script/pathResolver.ts`).
+- **Message + pending-request persistence** (`script/messages.ts`).
 
 ## MCP tools
 
+### Generic
+
 - `list_eab_catalog`
 - `prepare_eab_tool_call`
+- `update_eab_tool_call`
 - `execute_eab_tool_call`
+
+### Typed per-command (`eab_<command>`)
+
+`eab_animation`, `eab_audio`, `eab_bin2c`, `eab_compress`, `eab_disassembler`, `eab_flash_gen`, `eab_flash_prog`, `eab_font`, `eab_font_encode`, `eab_font_info`, `eab_fwtouch`, `eab_img_cvt`, `eab_img_val`, `eab_jpeg_optimize`, `eab_raw_viewer`, `eab_video`
+
+Chip-specific commands expose a `chip_gen` selector (`82x` / `pre82x`); legacy "Both" commands (`compress`, `bin2c`, `font_info`) do not.
+
+### Natural language
+
+- `ask_eab` — natural-language question → matched commands with scores, required flags, examples
+- `explain_eab_command` — full reference for one command (options, defaults, example invocation)
+- `find_relevant_eab_tool` — recommend the best command for a task
+- `suggest_eab_command` — turn a sentence into a concrete command + recommended MCP tool
 
 ## Run locally
 
@@ -32,3 +61,4 @@ It loads command metadata from `generated_eab_tools_cli_reference.csv`, exposes 
 
 - The server auto-creates `messages.json` if missing.
 - `eab_tools.exe` path can be provided directly, or auto-discovered from common Windows install locations.
+- Generated typed tools accept option keys in snake_case (`output_dir`) or exact flag form (`output-dir`); both are normalized internally.
