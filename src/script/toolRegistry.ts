@@ -1,4 +1,4 @@
-import type { CatalogArgument, CatalogEntry, ToolDefinition } from './types.js';
+import type { CatalogArgument, CatalogEntry, ToolDefinition, TypedToolsConfig } from './types.js';
 import { isPositionalArgument } from './catalog.js';
 
 /**
@@ -65,12 +65,13 @@ function entrySummary(entry: CatalogEntry): string {
 /**
  * Build one typed MCP tool per EAB command group (e.g. eab_img_cvt, eab_font,
  * eab_audio, eab_video, eab_flash_gen, ...). Chip-specific commands expose a
- * chip_gen selector; the "Both" commands (compress, bin2c, font_info) do not.
+ * chip selector; the "Both" commands (compress, bin2c, font_info) do not.
  *
- * Each generated tool keeps the server's safety model: it always creates a
- * confirmation request first, then executes immediately only when confirm=true.
+ * Names, selector param names and the description note come from the spec's
+ * typedTools configuration, so the same engine can generate tools for any
+ * catalog by supplying a different config.
  */
-export function buildEabToolDefinitions(catalog: CatalogEntry[]): ToolDefinition[] {
+export function buildEabToolDefinitions(catalog: CatalogEntry[], config: TypedToolsConfig): ToolDefinition[] {
   const groups = new Map<string, CatalogEntry[]>();
   for (const entry of catalog) {
     const list = groups.get(entry.commandName) ?? [];
@@ -117,22 +118,22 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[]): ToolDefinition
     }
 
     // Only commands that carry a chip-generation prefix in the CSV (e.g. "82x img_cvt")
-    // expose a chip_gen selector. Legacy "Both" commands (compress, bin2c, font_info) do not.
+    // expose a chip selector. Legacy "Both" commands (compress, bin2c, font_info) do not.
     if (representative.chipGen !== undefined) {
       if (has82x && hasPre82x) {
-        properties.chip_gen = {
+        properties[config.chipParam] = {
           type: 'string',
           enum: ['82x', 'pre82x'],
           description: 'Target chip generation. Use "82x" for BT82X or "pre82x" for BT81X/BT88X/FT8XX.',
         };
       } else if (has82x) {
-        properties.chip_gen = {
+        properties[config.chipParam] = {
           type: 'string',
           enum: ['82x'],
           description: 'Target chip generation (BT82X only).',
         };
       } else {
-        properties.chip_gen = {
+        properties[config.chipParam] = {
           type: 'string',
           enum: ['pre82x'],
           description: 'Target chip generation (Pre-BT82X only).',
@@ -140,17 +141,17 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[]): ToolDefinition
       }
     }
 
-    properties.EAB_TOOL_PATH = {
+    properties[config.pathParam] = {
       type: 'string',
-      description: 'Optional absolute path to eab_tools.exe. When omitted the server auto-discovers it.',
+      description: 'Optional absolute path to the CLI executable. When omitted the server auto-discovers it.',
     };
 
     const chipNote = has82x && hasPre82x ? 'Available for both BT82X and Pre-BT82X.' : has82x ? 'BT82X only.' : 'Pre-BT82X only.';
     definitions.push({
-      name: `eab_${commandName}`,
+      name: `${config.prefix}${commandName}`,
+      handler: config.handler,
       description:
-        `${entrySummary(representative)}. ${chipNote} Provide the typed options; the server builds the exact eab_tools.exe invocation. ` +
-        'Execution always requires confirmation: this tool returns a preview + requestId, then run execute_eab_tool_call with confirm=true after the user approves. Use update_eab_tool_call to adjust the options first if needed.',
+        `${entrySummary(representative)}. ${chipNote} Provide the typed options; the server builds the exact CLI invocation. ` + config.descriptionNote,
       inputSchema: {
         type: 'object',
         properties,

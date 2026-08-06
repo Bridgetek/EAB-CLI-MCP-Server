@@ -1,0 +1,32 @@
+# VS Code extension packaging ignore rules (.vscodeignore)
+# Evaluated relative to this package root (public/vscode).
+# Whatever is NOT matched here gets packed into the .vsix.
+
+# Source & build tooling (not shipped)
+src/**
+scripts/**
+
+# Keep the compiled extension entrypoint, but exclude other build artifacts.
+out/**
+!out/extension.js
+!out/extension.js.map
+node_modules/**
+.vscode/**
+.git/**
+**/.DS_Store
+*.tsbuildinfo
+.gitignore
+*.vsix
+# Source logo asset (its content ships as images/icon.png, which is the package icon).
+Bridgetek-logo.png
+
+# The bundled MCP server + spec under server/ ARE shipped.
+# Explicitly allow the artifacts we need to ship (in case of any default ignores):
+!README.md
+!LICENSE
+!CHANGELOG.md
+!images/**
+!server/**
+!server/dist/**
+!server/EAB_mcp_data.json
+

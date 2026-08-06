@@ -2,24 +2,28 @@
 
 A Node.js/TypeScript MCP server that wraps `eab_tools.exe` for AI-agent-safe execution.
 
-It loads command metadata from `generated_eab_tools_cli_reference.csv`, exposes **typed per-command tools**, a **natural-language assistant** (inspired by the BT820 MCP server), and logs activity to `messages.json`.
+It loads command metadata from `EAB_mcp_data.json`, exposes **typed per-command tools**, a **natural-language assistant** (inspired by the BT820 MCP server).
 
 ## Architecture
 
 ```
+EAB_mcp_data.json  ← single spec file: server, skills, tools, messages, outputs, catalog
 src/script/
-  catalog.ts        ← CSV parsing, command groups, CLI arg builder
-  toolRegistry.ts   ← generates one typed MCP tool per EAB command (eab_*)
+  spec.ts           ← loads/validates the spec + message formatter
+  catalog.ts        ← catalog commands (from spec), command groups, CLI arg builder
+  toolRegistry.ts   ← generates one typed MCP tool per command group (config-driven)
   nl.ts             ← natural-language search / intent / explain / recommend
-  pathResolver.ts   ← eab_tools.exe discovery + validation
+  pathResolver.ts   ← CLI executable discovery + validation
   messages.ts       ← activity log + pending-request persistence
   types.ts
-  index.ts          ← MCP server entry, tool registry, dispatch
+  index.ts          ← generic engine: reads the spec and publishes tools
 ```
+
+Run with a different spec to boot a different server: `node scripts/list-tools.mjs --spec <path>` or `EAB_MCP_SPEC=<path> node src/dist/index.js`.
 
 ## What it provides
 
-- **Typed tools per command** — every EAB command gets its own MCP tool with a JSON schema derived from the CSV (option names, types, enums, defaults, required). Typed tools NEVER run the CLI directly: they return a preview + `requestId`, and execution always requires a final user confirmation.
+- **Typed tools per command** — every EAB command gets its own MCP tool with a JSON schema derived from `catalog.commands` in `EAB_mcp_data.json` (option names, types, enums, defaults, required). Typed tools NEVER run the CLI directly: they return a preview + `requestId`, and execution always requires a final user confirmation.
 - **Mandatory confirmation flow** — prepare → (optional) `update_eab_tool_call` to add/remove/change options → `execute_eab_tool_call` with `confirm=true` to actually run `eab_tools.exe`.
 - **Natural language (like BT820 MCP)** — `ask_eab` answers task questions by scoring the catalog; `suggest_eab_command` maps a sentence to the right tool; `explain_eab_command` and `find_relevant_eab_tool` provide reference/recommendations.
 - **Generic tools** — `list_eab_catalog`, `prepare_eab_tool_call` (preview + confirmation request), `update_eab_tool_call` (edit options of a pending request), `execute_eab_tool_call` (run only after explicit confirmation).
@@ -59,6 +63,5 @@ Chip-specific commands expose a `chip_gen` selector (`82x` / `pre82x`); legacy "
 
 ## Notes
 
-- The server auto-creates `messages.json` if missing.
 - `eab_tools.exe` path can be provided directly, or auto-discovered from common Windows install locations.
 - Generated typed tools accept option keys in snake_case (`output_dir`) or exact flag form (`output-dir`); both are normalized internally.

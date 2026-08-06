@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import type { SpecCatalogCommand } from './spec.js';
 import type { CatalogArgument, CatalogEntry, ChipGen, RawCsvRow } from './types.js';
 
 function stripCell(value: string): string {
@@ -119,6 +120,30 @@ export function loadCatalog(csvPath: string): CatalogEntry[] {
   }
 
   return Array.from(grouped.values()).sort((left, right) => left.commandName.localeCompare(right.commandName));
+}
+
+/**
+ * Build the catalog from inline spec data (EAB_mcp_data.json) instead of a CSV.
+ * This is the primary loader — the spec is the single source of truth.
+ */
+export function loadCatalogFromCommands(commands: SpecCatalogCommand[]): CatalogEntry[] {
+  return commands.map((command) => ({
+    toolType: command.toolType,
+    targetChip: command.targetChip,
+    toolName: command.toolName,
+    descriptionShort: command.descriptionShort,
+    command: command.command,
+    commandName: command.commandName,
+    chipGen: command.chipGen ?? undefined,
+    arguments: command.arguments.map((argument) => ({
+      shortFlag: argument.shortFlag,
+      longFlag: argument.longFlag,
+      type: argument.type,
+      defaultValue: argument.defaultValue,
+      required: argument.required,
+      description: argument.description,
+    })),
+  }));
 }
 
 export function summarizeCatalog(entries: CatalogEntry[]): string {

@@ -19,13 +19,13 @@ This helps with:
 
 ## Core Features
 
-- **Typed per-command tools** — every EAB command is published as its own MCP tool (`eab_*`) with a JSON schema generated from `src/generated_eab_tools_cli_reference.csv` (option names, types, enums, defaults, required flags)
+- **Typed per-command tools** — every EAB command is published as its own MCP tool (`eab_*`) with a JSON data from `EAB_mcp_data.json` (option names, types, enums, defaults, required flags)
 - **Natural-language assistant** (BT820-MCP style) — `ask_eab`, `suggest_eab_command`, `explain_eab_command` and `find_relevant_eab_tool` let agents discover the right command from a plain-English request
 - Support for both `82x` (BT82X) and `pre82x` (legacy) command families through a `chip_gen` selector
 - Input binding from structured arguments (snake_case) to CLI flags / positionals
 - **Mandatory confirmation flow** — every tool always returns a preview + `requestId`; the CLI is only invoked through `execute_eab_tool_call` with `confirm=true` after the user approves. `update_eab_tool_call` lets you add / remove / change options before running
+- **Spec-driven architecture** — server identity, skill names, tool names/descriptions/schemas, messages and output contracts all live in a single `EAB_mcp_data.json`. The engine (`src/script`) is generic: a brand-new MCP server is just a new spec file (+ its own catalog CSV), no source changes
 - Automatic path discovery / validation for `eab_tools.exe`
-- Structured logging and command history in `messages.json`
 
 ## Quick Start
 
@@ -63,7 +63,6 @@ npx @modelcontextprotocol/inspector node dist/index.js
 
 Make sure your setup points to:
 
-- the EAB executable (`eab_tools.exe`)
 - the Node JS script under `dist/index.js`
 
 You can set these values in your MCP client environment/settings.
@@ -81,7 +80,7 @@ Use the snippets in [MCP Client configuration](#mcp-client-configuration).
 
 ## Available Tools
 
-The full CLI reference lives in `docs/eab_tools_cli_reference.xlsm`. The MCP server exposes it through the following tools:
+The full CLI reference lives in `EAB_mcp_data.json`. The MCP server exposes it through the following tools:
 
 ### Generic tools
 
@@ -237,6 +236,27 @@ For commands that support both generations, use `chip_gen`:
   "format": "L4"
 }
 ```
+
+## Spec-driven server (`EAB_mcp_data.json`)
+
+Everything that defines this MCP server lives in one file at the repository root:
+
+| Section | Contents |
+|---|---|
+| `server` | Server name, version, description |
+| `skills` | Capability / skill names |
+| `tools` | Generic + natural-language tool definitions (name, description, input schema, handler) |
+| `typedTools` | How per-command typed tools are generated (prefix, chip/path params, confirmation note) |
+| `messages` | All user-facing / status strings (with `{placeholders}`) |
+| `outputs` | Status vocabulary and per-status response fields |
+| `catalog.commands` | The command catalog embedded inline — the single source of truth |
+
+The source code is a **generic engine** — it contains no tool names, descriptions or message strings. It reads the spec (including the embedded catalog) and publishes the tools automatically.
+
+### Create a new MCP server with just a JSON file
+
+1. Copy `EAB_mcp_data.json`.
+2. Change `server.name`, `messages`, `tools` (names/descriptions), and replace `catalog.commands` with your own command catalog.
 
 ## MCP Client configuration
 

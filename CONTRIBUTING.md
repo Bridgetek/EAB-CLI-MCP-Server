@@ -13,7 +13,7 @@ This repository hosts the **Bridgetek Eve Asset Builder MCP Server** and related
 Typical contribution areas:
 
 - MCP server runtime and adapters in `src/`
-- Tool definition/reference in CSV generated_eab_tools_cli_reference.csv file
+- Tool definition/reference in EAB_mcp_data.json file
 - Client configuration examples in `README.md`
 - Documentation under `docs/`
 
@@ -79,8 +79,7 @@ When you modify tool definitions, keep reference files synchronized.
 
 Key files:
 
-- `src/generated_eab_tools_cli_reference.csv`
-- `docs/eab_tools_cli_reference.xlsm`
+- `EAB_mcp_data.json`
 
 ## Documentation contributions
 

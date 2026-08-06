@@ -1,0 +1,93 @@
+{
+  "name": "bridgetek-eab-mcp-server-extension",
+  "displayName": "Bridgetek EAB MCP Server Extension",
+  "description": "Bridgetek Eve Asset Builder MCP server for AI agents. Exposes typed per-command tools, a natural-language assistant, and a mandatory confirmation flow before executing eab_tools.exe.",
+  "version": "0.0.1",
+  "publisher": "Bridgetek",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.102.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "Bridgetek",
+    "eve",
+    "eab",
+    "asset builder",
+    "eab_tools",
+    "ft4222",
+    "mpsse"
+  ],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1f2430",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/BridgetekChip/EAB_MCP_Server.git"
+  },
+  "bugs": {
+    "url": "https://github.com/BridgetekChip/EAB_MCP_Server/issues"
+  },
+  "homepage": "https://github.com/BridgetekChip/EAB_MCP_Server",
+  "contributes": {
+    "commands": [
+      {
+        "command": "eabMCP.inputToolPath",
+        "title": "EAB MCP server: Input eab_tools.exe"
+      }
+    ],
+    "mcp": [
+      {
+        "command": "node",
+        "args": [
+          "${extensionFolder}/server/dist/index.js"
+        ],
+        "env": {
+          "EAB_MCP_SPEC": "${extensionFolder}/server/EAB_mcp_data.json"
+        }
+      }
+    ],
+    "configuration": {
+      "title": "EAB MCP Server",
+      "properties": {
+        "eabMCP.eabToolPath": {
+          "type": "string",
+          "default": "",
+          "description": "Absolute path to eab_tools.exe. If empty, the server auto-discovers it under 'C:\\Users\\Public\\Documents\\EVE Asset Builder\\<version>\\tools\\eab_tools.exe'."
+        },
+        "eabMCP.specPath": {
+          "type": "string",
+          "default": "",
+          "description": "Optional path to an alternative EAB_mcp_data.json spec file."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile && npm run bundle:server",
+    "compile": "tsc -p ./",
+    "bundle:server": "node scripts/bundle-server.mjs",
+    "smoke": "node scripts/smoke-server.mjs",
+    "package": "vsce package --out public-vsix/",
+    "publish": "vsce publish",
+    "install-local": "code --install-extension bridgetek-eab-mcp-server-extension-0.0.1.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.10",
+    "@types/vscode": "^1.102.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.3"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.16.0"
+  }
+}

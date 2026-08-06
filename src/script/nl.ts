@@ -7,6 +7,19 @@ import {
   isPositionalArgument,
 } from './catalog.js';
 
+/** Message catalog (from the spec) used for all user-facing output strings. */
+type Messages = Record<string, string>;
+
+function fmt(messages: Messages, key: string, vars?: Record<string, unknown>): string {
+  const template = messages[key];
+  if (template === undefined) {
+    return key;
+  }
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    vars && name in vars ? String(vars[name]) : match,
+  );
+}
+
 /** Words that carry little ranking signal and would pollute the scoring. */
 const STOPWORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'in', 'into', 'is', 'it',
@@ -151,7 +164,7 @@ function commandReference(entry: CatalogEntry, score: number, matchedOn: string[
  * Primary natural-language entry point: retrieveAnswer over the EAB catalog.
  * Returns matched commands, intent, confidence and a suggestion for the next step.
  */
-export function retrieveAnswer(entries: CatalogEntry[], query: string): Record<string, unknown> {
+export function retrieveAnswer(entries: CatalogEntry[], query: string, messages: Messages = {}): Record<string, unknown> {
   const hits = searchCatalog(entries, query);
   const intent = analyzeIntent(query);
   const intentList = Object.entries(intent)
@@ -161,8 +174,8 @@ export function retrieveAnswer(entries: CatalogEntry[], query: string): Record<s
   if (hits.length === 0) {
     return {
       answer: {
-        message: `No EAB command reference found for: "${query}"`,
-        tip: 'Try a task description such as "convert an image", "build a font", "program SPI flash", "compress assets", or list everything with list_eab_catalog.',
+        message: fmt(messages, 'no_match_catalog_message', { query }),
+        tip: fmt(messages, 'no_match_catalog_tip'),
       },
       confidence: 0,
       source: 'catalog',
@@ -176,10 +189,14 @@ export function retrieveAnswer(entries: CatalogEntry[], query: string): Record<s
 
   return {
     answer: {
-      message: `Found ${hits.length} EAB command reference(s) for: "${query}"`,
+      message: fmt(messages, 'ask_found', { count: hits.length, query }),
       best_command: best.command,
       commands: matched,
-      suggestion: `Call eab_${best.command} with the requested options, or prepare_eab_tool_call with commandName="${best.command}" (targetChip="${hits[0].entry.targetChip}") to run it through the two-step confirmation flow.`,
+      suggestion: fmt(messages, 'ask_suggestion', {
+        tool: `eab_${best.command}`,
+        command: best.command,
+        chip: hits[0].entry.targetChip,
+      }),
     },
     confidence: best.score > 0 ? Math.min(0.5 + best.score / 20, 0.95) : 0.2,
     source: 'catalog',
@@ -189,13 +206,18 @@ export function retrieveAnswer(entries: CatalogEntry[], query: string): Record<s
 }
 
 /** Full reference/help for a single command (mirrors explain_eve_symbol). */
-export function explainEabCommand(entries: CatalogEntry[], commandName: string, targetChip?: string): Record<string, unknown> {
+export function explainEabCommand(
+  entries: CatalogEntry[],
+  commandName: string,
+  targetChip?: string,
+  messages: Messages = {},
+): Record<string, unknown> {
   const entry = findCatalogEntry(entries, commandName, targetChip);
   if (!entry) {
     const available = Array.from(new Set(entries.map((item) => `${item.commandName} (${item.targetChip})`))).sort();
     return {
       status: 'unknown_command',
-      message: `Unknown command: ${commandName}`,
+      message: fmt(messages, 'unknown_command_explain', { command: commandName }),
       availableCommands: available,
     };
   }
@@ -221,16 +243,16 @@ export function explainEabCommand(entries: CatalogEntry[], commandName: string, 
 }
 
 /** Recommend the best command for a natural-language task (mirrors find_relevant_sample). */
-export function findRelevantEabTool(entries: CatalogEntry[], task: string): Record<string, unknown> {
+export function findRelevantEabTool(entries: CatalogEntry[], task: string, messages: Messages = {}): Record<string, unknown> {
   const hits = searchCatalog(entries, task);
   const intent = analyzeIntent(task);
 
   if (hits.length === 0) {
     return {
       status: 'no_match',
-      message: `No EAB tool matches: "${task}"`,
+      message: fmt(messages, 'no_match_task_message', { task }),
       intent,
-      tip: 'Try describing the asset type (image / font / audio / video / animation / flash) and the action (convert / validate / program).',
+      tip: fmt(messages, 'no_match_task_tip'),
     };
   }
 

@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -14,41 +13,54 @@ import {
   formatCommandPreview,
   getRequiredFlags,
   groupCatalogEntries,
-  loadCatalog,
+  loadCatalogFromCommands,
   summarizeCatalog,
 } from './catalog.js';
 import { buildEabToolDefinitions, selectEntryForCommand } from './toolRegistry.js';
 import { analyzeIntent, explainEabCommand, findRelevantEabTool, retrieveAnswer, searchCatalog } from './nl.js';
-import { MessageLogger } from './messages.js';
+import { loadSpec, msg as specMsg } from './spec.js';
+import type { McpSpec } from './spec.js';
 import { resolveEabToolPath } from './pathResolver.js';
-import type { CatalogEntry, PendingRequest, ResolvedToolPathResult, ToolDefinition } from './types.js';
+import type { CatalogEntry, PendingRequest, ResolvedToolPathResult, ToolDefinition, TypedToolsConfig } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const projectRoot = resolve(__dirname, '..');
-const csvPath = join(projectRoot, 'generated_eab_tools_cli_reference.csv');
-const messagesPath = join(projectRoot, 'messages.json');
+const defaultSpecPath = resolve(projectRoot, '..', 'EAB_mcp_data.json');
 
-if (!existsSync(messagesPath)) {
-  mkdirSync(dirname(messagesPath), { recursive: true });
-  writeFileSync(messagesPath, JSON.stringify({ serverName: 'EAB MCP server', messages: [], pendingRequests: [] }, null, 2), 'utf8');
+// Spec resolution: env EAB_MCP_SPEC, then --spec <path>, then the default file.
+// A brand-new MCP server = a new spec file (plus its own catalog).
+function resolveSpecPathArg(): string {
+  const envPath = process.env.EAB_MCP_SPEC?.trim();
+  if (envPath) {
+    return resolve(process.cwd(), envPath);
+  }
+  const argIndex = process.argv.indexOf('--spec');
+  if (argIndex >= 0 && process.argv[argIndex + 1]) {
+    return resolve(process.cwd(), process.argv[argIndex + 1]);
+  }
+  return defaultSpecPath;
 }
 
-const logger = new MessageLogger(messagesPath);
-const catalog = loadCatalog(csvPath);
+const specPath = resolveSpecPathArg();
+const spec: McpSpec = loadSpec(specPath);
+const typedCfg: TypedToolsConfig = spec.typedTools;
+const { name: serverName, version: serverVersion } = spec.server;
+
+// Convenience message formatter bound to this spec.
+const msg = (key: string, vars?: Record<string, unknown>): string => specMsg(spec, key, vars);
+
+const catalog: CatalogEntry[] = loadCatalogFromCommands(spec.catalog.commands);
 const groups = groupCatalogEntries(catalog);
-const typedToolDefinitions = buildEabToolDefinitions(catalog);
-logger.append('system', 'startup', {
-  serverName: 'EAB MCP server',
-  csvPath,
-  catalogSummary: summarizeCatalog(catalog),
-  typedTools: typedToolDefinitions.length,
-});
+const typedToolDefinitions = typedCfg.enabled ? buildEabToolDefinitions(catalog, typedCfg) : [];
+
+// In-memory store of pending (not-yet-confirmed) tool requests, keyed by requestId.
+const pendingRequests = new Map<string, PendingRequest>();
 
 const server = new Server(
   {
-    name: 'EAB MCP server',
-    version: '2.1.0',
+    name: serverName,
+    version: serverVersion,
   },
   {
     capabilities: {
@@ -106,13 +118,13 @@ function hasRequiredFlags(entry: CatalogEntry, cliArgs: string[]): string[] {
 function missingToolPathResponse(resolvedToolPath: ResolvedToolPathResult) {
   return {
     status: resolvedToolPath.status,
-    message: 'EAB_TOOL_PATH is missing or invalid.',
+    message: msg('invalid_tool_path'),
     instructions: resolvedToolPath.instructions,
     discoveredPaths: resolvedToolPath.discoveredPaths,
     requiredSteps: [
-      'Search common EVE Asset Builder installation folders for eab_tools.exe.',
+      'Search common installation folders for the CLI executable.',
       'If multiple valid executables are found, present them to the user and wait for a selection.',
-      'If none are found, ask the user to provide the full path to eab_tools.exe.',
+      'If none are found, ask the user to provide the full path.',
     ],
   };
 }
@@ -129,37 +141,20 @@ async function prepareToolCall(input: unknown) {
   if (!commandName) {
     return {
       status: 'invalid_request',
-      message: 'Missing commandName.',
+      message: msg('missing_commandName'),
     };
   }
 
   const resolvedToolPath = await resolveEabToolPath(payload.EAB_TOOL_PATH);
   if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
-    logger.append('outbound', 'prepare_tool_call', {
-      status: resolvedToolPath.status,
-      commandName,
-      instructions: resolvedToolPath.instructions,
-      discoveredPaths: resolvedToolPath.discoveredPaths,
-    });
-
-    return {
-      status: resolvedToolPath.status,
-      message: 'EAB_TOOL_PATH is missing or invalid.',
-      instructions: resolvedToolPath.instructions,
-      discoveredPaths: resolvedToolPath.discoveredPaths,
-      requiredSteps: [
-        'Search common EVE Asset Builder installation folders for eab_tools.exe.',
-        'If multiple valid executables are found, present them to the user and wait for a selection.',
-        'If none are found, ask the user to provide the full path to eab_tools.exe.',
-      ],
-    };
+    return missingToolPathResponse(resolvedToolPath);
   }
 
   const entry = findCommandEntry(commandName, payload.targetChip);
   if (!entry) {
     return {
       status: 'unknown_command',
-      message: `Unknown commandName: ${commandName}`,
+      message: msg('unknown_command', { command: commandName }),
       availableCommands: Array.from(new Set(catalog.map((item) => `${item.commandName} (${item.targetChip})`))).sort(),
     };
   }
@@ -178,17 +173,7 @@ async function prepareToolCall(input: unknown) {
     catalogEntry: entry,
   };
 
-  logger.addPendingRequest(request);
-  logger.append('outbound', 'prepare_tool_call', {
-    requestId,
-    commandName: entry.commandName,
-    targetChip: entry.targetChip,
-    toolPath: resolvedToolPath.selectedPath,
-    cliArgs,
-    missingRequiredFlags,
-    summary: request.summary,
-    confirmationRequired: true,
-  });
+  pendingRequests.set(requestId, request);
 
   return {
     status: 'confirmation_required',
@@ -200,9 +185,9 @@ async function prepareToolCall(input: unknown) {
     cliArgs,
     missingRequiredFlags,
     catalogEntry: entry,
-    message: 'Please confirm the options with the user before execution.',
+    message: msg('prepare_confirm_message'),
     confirmationPrompt: {
-      title: 'Confirm EAB tool execution',
+      title: msg('confirm_title'),
       body: request.summary,
     },
   };
@@ -218,24 +203,22 @@ async function executeToolCall(input: unknown) {
   if (!payload.requestId) {
     return {
       status: 'invalid_request',
-      message: 'Missing requestId.',
+      message: msg('missing_requestId'),
     };
   }
 
-  const pending = logger.getPendingRequest(payload.requestId);
+  const pending = pendingRequests.get(payload.requestId);
   if (!pending) {
     return {
       status: 'unknown_request',
-      message: `No pending request found for ${payload.requestId}.`,
+      message: msg('unknown_request', { requestId: payload.requestId }),
     };
   }
 
   if (!payload.confirm) {
     return {
       status: 'awaiting_confirmation',
-      message:
-        'Execution is blocked until the user confirms the exact options. ' +
-        'Review the command with the user; use update_eab_tool_call to add/remove/change options, then call this tool again with confirm=true.',
+      message: msg('awaiting_confirmation'),
       summary: pending.summary,
       cliArgs: pending.cliArgs,
       options: pending.options,
@@ -245,12 +228,7 @@ async function executeToolCall(input: unknown) {
 
   const resolvedToolPath = await resolveEabToolPath(payload.EAB_TOOL_PATH ?? pending.toolPath);
   if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
-    return {
-      status: resolvedToolPath.status,
-      message: 'EAB_TOOL_PATH is missing or invalid.',
-      instructions: resolvedToolPath.instructions,
-      discoveredPaths: resolvedToolPath.discoveredPaths,
-    };
+    return missingToolPathResponse(resolvedToolPath);
   }
 
   const entry = pending.catalogEntry;
@@ -268,8 +246,7 @@ async function executeToolCall(input: unknown) {
     stdout: result.stdout,
     stderr: result.stderr,
   };
-  logger.append('outbound', 'execute_tool_call', outputPayload);
-  logger.removePendingRequest(pending.requestId);
+  pendingRequests.delete(pending.requestId);
 
   return {
     status: result.exitCode === 0 ? 'completed' : 'failed',
@@ -278,27 +255,29 @@ async function executeToolCall(input: unknown) {
 }
 
 /**
- * Run a generated typed tool (eab_*).
- *
- * Execution is ALWAYS gated behind a user confirmation: this function only
- * builds the command and returns a confirmation_required response with a
- * requestId. The caller must review the options (optionally adjusting them
- * with update_eab_tool_call) and then run execute_eab_tool_call with
- * confirm=true to actually invoke eab_tools.exe.
+ * Run a generated typed tool (e.g. eab_*). Execution is ALWAYS gated behind a
+ * user confirmation: this only builds the command and returns a
+ * confirmation_required response with a requestId.
  */
 async function runTypedCommand(toolName: string, input: unknown) {
   const payload = (input ?? {}) as Record<string, unknown>;
-  const commandName = toolName.replace(/^eab_/, '');
+  const commandName = toolName.slice(typedCfg.prefix.length);
 
-  const entry = selectEntryForCommand(groups, commandName, typeof payload.chip_gen === 'string' ? payload.chip_gen : undefined);
+  const entry = selectEntryForCommand(
+    groups,
+    commandName,
+    typeof payload[typedCfg.chipParam] === 'string' ? (payload[typedCfg.chipParam] as string) : undefined,
+  );
   if (!entry) {
     return {
       status: 'unknown_command',
-      message: `Unknown command group: ${commandName}`,
+      message: msg('unknown_command_group', { command: commandName }),
     };
   }
 
-  const resolvedToolPath = await resolveEabToolPath(typeof payload.EAB_TOOL_PATH === 'string' ? payload.EAB_TOOL_PATH : undefined);
+  const resolvedToolPath = await resolveEabToolPath(
+    typeof payload[typedCfg.pathParam] === 'string' ? (payload[typedCfg.pathParam] as string) : undefined,
+  );
   if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
     return missingToolPathResponse(resolvedToolPath);
   }
@@ -306,7 +285,7 @@ async function runTypedCommand(toolName: string, input: unknown) {
   // Everything except the control keys is treated as a typed option.
   const options: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(payload)) {
-    if (key === 'EAB_TOOL_PATH' || key === 'chip_gen') {
+    if (key === typedCfg.pathParam || key === typedCfg.chipParam) {
       continue;
     }
     options[key] = value;
@@ -330,15 +309,7 @@ async function runTypedCommand(toolName: string, input: unknown) {
     catalogEntry: entry,
   };
 
-  logger.addPendingRequest(request);
-  logger.append('outbound', toolName, {
-    status: 'confirmation_required',
-    requestId,
-    commandName: entry.commandName,
-    targetChip: entry.targetChip,
-    summary,
-    missingRequired,
-  });
+  pendingRequests.set(requestId, request);
 
   return {
     status: 'confirmation_required',
@@ -350,13 +321,11 @@ async function runTypedCommand(toolName: string, input: unknown) {
     options,
     cliArgs,
     missingRequired,
-    message:
-      'Execution is blocked until you confirm. Review the options below, ask the user if they are OK, ' +
-      'use update_eab_tool_call to add/remove/change any option, then run execute_eab_tool_call with confirm=true.',
+    message: msg('typed_confirmation_required'),
     confirmationPrompt: {
-      title: 'Confirm EAB tool execution',
+      title: msg('confirm_title'),
       body: summary,
-      question: 'Are these options OK? Do you want to add, remove, or change any option before running?',
+      question: msg('confirm_question'),
     },
   };
 }
@@ -378,15 +347,15 @@ function updateEabToolCall(input: unknown) {
   if (!payload.requestId) {
     return {
       status: 'invalid_request',
-      message: 'Missing requestId.',
+      message: msg('missing_requestId'),
     };
   }
 
-  const pending = logger.getPendingRequest(payload.requestId);
+  const pending = pendingRequests.get(payload.requestId);
   if (!pending) {
     return {
       status: 'unknown_request',
-      message: `No pending request found for ${payload.requestId}.`,
+      message: msg('unknown_request', { requestId: payload.requestId }),
     };
   }
 
@@ -415,7 +384,7 @@ function updateEabToolCall(input: unknown) {
       const { cliArgs } = buildCliArgs(entry, updated);
       pending.cliArgs = cliArgs;
       const displayCommand = `${entry.chipGen ? `${entry.chipGen} ` : ''}${entry.commandName}`;
-      pending.summary = `${describeEntry(entry)} | preview: ${formatCommandPreview(pending.toolPath ?? 'eab_tools.exe', displayCommand, cliArgs)}`;
+      pending.summary = `${describeEntry(entry)} | preview: ${formatCommandPreview(pending.toolPath ?? 'CLI', displayCommand, cliArgs)}`;
     }
   } else if (Array.isArray(payload.cliArgs)) {
     // Raw prepare request: replace the raw CLI argument list.
@@ -423,13 +392,7 @@ function updateEabToolCall(input: unknown) {
     pending.summary = `${pending.commandName} ${payload.cliArgs.join(' ')}`.trim();
   }
 
-  logger.updatePendingRequest(pending);
-  logger.append('outbound', 'update_eab_tool_call', {
-    requestId: pending.requestId,
-    commandName: pending.commandName,
-    summary: pending.summary,
-    cliArgs: pending.cliArgs,
-  });
+  pendingRequests.set(pending.requestId, pending);
 
   return {
     status: 'updated',
@@ -438,12 +401,11 @@ function updateEabToolCall(input: unknown) {
     summary: pending.summary,
     cliArgs: pending.cliArgs,
     options: pending.options,
-    message:
-      'Options updated. Show the new preview to the user for a final check, then run execute_eab_tool_call with confirm=true to execute.',
+    message: msg('updated_message'),
     confirmationPrompt: {
-      title: 'Confirm EAB tool execution',
+      title: msg('confirm_title'),
       body: pending.summary,
-      question: 'Are these options OK now? You can still adjust them before running.',
+      question: msg('update_confirm_question'),
     },
   };
 }
@@ -455,7 +417,7 @@ function suggestEabCommand(input: unknown) {
   if (!request) {
     return {
       status: 'invalid_request',
-      message: 'Missing request (natural-language description of the task).',
+      message: msg('missing_request'),
     };
   }
 
@@ -465,9 +427,9 @@ function suggestEabCommand(input: unknown) {
   if (hits.length === 0) {
     return {
       status: 'no_match',
-      message: `No EAB command matches the request: "${request}"`,
+      message: msg('no_match_message', { request }),
       intent,
-      tip: 'Describe the asset type (image / font / audio / video / animation / flash) and the action (convert / validate / program / compress).',
+      tip: msg('no_match_tip'),
     };
   }
 
@@ -478,146 +440,73 @@ function suggestEabCommand(input: unknown) {
     intent,
     suggested_command: best.entry.commandName,
     targetChip: payload.targetChip ?? best.entry.targetChip,
-    mcpTool: `eab_${best.entry.commandName}`,
+    mcpTool: `${typedCfg.prefix}${best.entry.commandName}`,
     explanation: describeEntry(best.entry),
-    example: formatCommandPreview('eab_tools.exe', `${best.entry.chipGen ? `${best.entry.chipGen} ` : ''}${best.entry.commandName}`, []),
-    next_step: `Call eab_${best.entry.commandName} with the required options (confirm=false for a preview), or prepare_eab_tool_call with commandName="${best.entry.commandName}".`,
+    example: formatCommandPreview('CLI', `${best.entry.chipGen ? `${best.entry.chipGen} ` : ''}${best.entry.commandName}`, []),
+    next_step: `Call ${typedCfg.prefix}${best.entry.commandName} with the required options, or prepare_eab_tool_call with commandName="${best.entry.commandName}".`,
   };
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Tool registry
-// ─────────────────────────────────────────────────────────────────────────────
-const genericTools: ToolDefinition[] = [
-  {
-    name: 'list_eab_catalog',
-    description: 'List all commands loaded from generated_eab_tools_cli_reference.csv, including their target chip and options.',
-    inputSchema: {
-      type: 'object',
-      properties: {},
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'prepare_eab_tool_call',
-    description: 'Validate EAB_TOOL_PATH, load a command preview, and create a confirmation request.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        EAB_TOOL_PATH: { type: 'string', description: 'Absolute path to eab_tools.exe.' },
-        commandName: { type: 'string', description: 'Command name from the CSV, such as bin2c, img_cvt, font, audio, video, flash_prog. Chip-prefixed names like "82x img_cvt" are accepted.' },
-        targetChip: { type: 'string', description: 'Optional target chip filter, such as BT82X or Pre-BT82X.' },
-        cliArgs: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Raw CLI arguments to pass after the command name.',
-        },
-      },
-      required: ['commandName'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'update_eab_tool_call',
-    description:
-      'Modify the options of a pending request (add, change, or remove) before execution. ' +
-      'Show the updated preview to the user, then run execute_eab_tool_call with confirm=true after approval.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        requestId: { type: 'string', description: 'Request id returned by prepare_eab_tool_call or any eab_* tool.' },
-        options: {
-          type: 'object',
-          description: 'Options to set or overwrite (snake_case keys). Pass null, "" or false to remove a key.',
-        },
-        remove: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Option keys to remove from the pending command.',
-        },
-        cliArgs: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'For raw prepare_eab_tool_call requests: replace the raw CLI arguments entirely.',
-        },
-      },
-      required: ['requestId'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'execute_eab_tool_call',
-    description:
-      'Final gate: run a previously prepared command only after the user has approved the exact options. ' +
-      'Returns awaiting_confirmation when confirm is false so the options can still be reviewed or edited.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        requestId: { type: 'string', description: 'Request id returned by prepare_eab_tool_call or any eab_* tool.' },
-        EAB_TOOL_PATH: { type: 'string', description: 'Optional override path to eab_tools.exe.' },
-        confirm: { type: 'boolean', description: 'Must be true to allow execution.' },
-      },
-      required: ['requestId', 'confirm'],
-      additionalProperties: false,
-    },
-  },
-];
+// ---------------------------------------------------------------------------
+// Tool registry (fully driven by the spec)
+// ---------------------------------------------------------------------------
+const allTools: ToolDefinition[] = [...spec.tools, ...typedToolDefinitions];
 
-const naturalLanguageTools: ToolDefinition[] = [
-  {
-    name: 'ask_eab',
-    description:
-      'Primary EAB engineering assistant. Ask in natural language what EAB tool or command to use for a task (convert image, build font, compress assets, program flash, disassemble, etc.). Returns matched commands from the catalog with scores, required flags, examples and a suggested next step.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'Natural-language question or task description about EAB tools.' },
-      },
-      required: ['query'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'explain_eab_command',
-    description: 'Explain a single EAB command: its description, chip generation, every option (flag, type, default, required) and an example invocation.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        command: { type: 'string', description: 'Command name, e.g. img_cvt, font, audio, flash_prog, bin2c.' },
-        targetChip: { type: 'string', description: 'Optional target chip filter, such as BT82X or Pre-BT82X.' },
-      },
-      required: ['command'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'find_relevant_eab_tool',
-    description: 'Given a natural-language task, recommend the most relevant EAB command(s) with a reason and an example invocation.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        task: { type: 'string', description: 'Description of the asset conversion / validation task.' },
-      },
-      required: ['task'],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: 'suggest_eab_command',
-    description: 'Convert a natural-language request into a concrete EAB command suggestion with the recommended MCP tool and the exact invocation to run.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        request: { type: 'string', description: 'Natural-language task, e.g. "Convert this PNG to RGB565 for BT82X".' },
-        targetChip: { type: 'string', description: 'Optional chip preference: BT82X or Pre-BT82X.' },
-      },
-      required: ['request'],
-      additionalProperties: false,
-    },
-  },
-];
+// tool name -> handler id
+const toolHandlerMap = new Map<string, string | undefined>();
+for (const tool of spec.tools) {
+  toolHandlerMap.set(tool.name, tool.handler ?? tool.name);
+}
+for (const tool of typedToolDefinitions) {
+  toolHandlerMap.set(tool.name, typedCfg.handler);
+}
 
-const allTools: ToolDefinition[] = [...genericTools, ...typedToolDefinitions, ...naturalLanguageTools];
+type HandlerFn = (args: unknown) => Promise<unknown> | unknown;
+
+const handlers: Record<string, HandlerFn> = {
+  list_catalog: () => {
+    const entries = catalog.map((entry) => ({
+      commandName: entry.commandName,
+      targetChip: entry.targetChip,
+      chipGen: entry.chipGen ?? null,
+      toolName: entry.toolName,
+      descriptionShort: entry.descriptionShort,
+      arguments: entry.arguments,
+    }));
+
+    return {
+      serverName,
+      skills: spec.skills,
+      summary: summarizeCatalog(catalog),
+      entries,
+    };
+  },
+  prepare: (args) => prepareToolCall(args),
+  update: (args) => updateEabToolCall(args),
+  execute: (args) => executeToolCall(args),
+  ask: (args) => {
+    const payload = (args ?? {}) as { query?: string };
+    if (!payload.query?.trim()) {
+      return { status: 'invalid_request', message: msg('missing_query') };
+    }
+    return retrieveAnswer(catalog, payload.query, spec.messages);
+  },
+  explain: (args) => {
+    const payload = (args ?? {}) as { command?: string; targetChip?: string };
+    if (!payload.command?.trim()) {
+      return { status: 'invalid_request', message: msg('missing_command_arg') };
+    }
+    return explainEabCommand(catalog, payload.command, payload.targetChip, spec.messages);
+  },
+  find_relevant: (args) => {
+    const payload = (args ?? {}) as { task?: string };
+    if (!payload.task?.trim()) {
+      return { status: 'invalid_request', message: msg('missing_task') };
+    }
+    return findRelevantEabTool(catalog, payload.task, spec.messages);
+  },
+  suggest: (args) => suggestEabCommand(args),
+};
 
 server.setRequestHandler(ListToolsRequestSchema, async () => ({
   tools: allTools.map((tool) => ({
@@ -629,77 +518,32 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
 
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
-  logger.append('inbound', name, args ?? {});
 
   const respond = (payload: unknown, isError = false) => {
-    logger.append('outbound', name, payload);
     return {
       content: [{ type: 'text', text: JSON.stringify(payload, null, 2) }],
       ...(isError ? { isError: true } : {}),
     };
   };
 
-  // Generated typed tools (Hướng A): eab_<command>
-  if (name.startsWith('eab_')) {
+  const handlerId = toolHandlerMap.get(name);
+
+  // Typed per-command tools: generated from the catalog.
+  if (handlerId === typedCfg.handler) {
     return respond(await runTypedCommand(name, args));
   }
 
-  switch (name) {
-    case 'list_eab_catalog': {
-      const entries = catalog.map((entry) => ({
-        commandName: entry.commandName,
-        targetChip: entry.targetChip,
-        chipGen: entry.chipGen ?? null,
-        toolName: entry.toolName,
-        descriptionShort: entry.descriptionShort,
-        arguments: entry.arguments,
-      }));
-
-      const payload = {
-        serverName: 'EAB MCP server',
-        summary: summarizeCatalog(catalog),
-        entries,
-      };
-      return respond(payload);
-    }
-    case 'prepare_eab_tool_call':
-      return respond(await prepareToolCall(args));
-    case 'update_eab_tool_call':
-      return respond(updateEabToolCall(args));
-    case 'execute_eab_tool_call':
-      return respond(await executeToolCall(args));
-    case 'ask_eab': {
-      const payload = (args ?? {}) as { query?: string };
-      if (!payload.query?.trim()) {
-        return respond({ status: 'invalid_request', message: 'Missing query.' });
-      }
-      return respond(retrieveAnswer(catalog, payload.query));
-    }
-    case 'explain_eab_command': {
-      const payload = (args ?? {}) as { command?: string; targetChip?: string };
-      if (!payload.command?.trim()) {
-        return respond({ status: 'invalid_request', message: 'Missing command.' });
-      }
-      return respond(explainEabCommand(catalog, payload.command, payload.targetChip));
-    }
-    case 'find_relevant_eab_tool': {
-      const payload = (args ?? {}) as { task?: string };
-      if (!payload.task?.trim()) {
-        return respond({ status: 'invalid_request', message: 'Missing task.' });
-      }
-      return respond(findRelevantEabTool(catalog, payload.task));
-    }
-    case 'suggest_eab_command':
-      return respond(suggestEabCommand(args));
-    default:
-      return respond(
-        {
-          status: 'unknown_tool',
-          message: `Unknown tool: ${name}`,
-        },
-        true,
-      );
+  if (handlerId && handlers[handlerId]) {
+    return respond(await handlers[handlerId](args));
   }
+
+  return respond(
+    {
+      status: 'unknown_tool',
+      message: msg('unknown_tool', { name }),
+    },
+    true,
+  );
 });
 
 async function main(): Promise<void> {
@@ -709,7 +553,6 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-  logger.append('system', 'fatal', { message });
   process.stderr.write(`${message}\n`);
   process.exitCode = 1;
 });

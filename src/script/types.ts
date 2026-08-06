@@ -1,5 +1,3 @@
-export type MessageDirection = 'inbound' | 'outbound' | 'system';
-
 export interface RawCsvRow {
   tool_type: string;
   target_chip: string;
@@ -42,6 +40,19 @@ export interface ToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** Internal handler id used by the engine to dispatch calls. Not part of tools/list. */
+  handler?: string;
+}
+
+/** Configuration that drives generation of one typed tool per catalog command group. */
+export interface TypedToolsConfig {
+  enabled: boolean;
+  prefix: string;
+  handler: string;
+  chipParam: string;
+  pathParam: string;
+  mandatoryConfirmation: boolean;
+  descriptionNote: string;
 }
 
 export interface CatalogSearchHit {
@@ -63,14 +74,6 @@ export interface IntentAnalysis {
   isHelp: boolean;
 }
 
-export interface MessageRecord {
-  id: string;
-  timestamp: string;
-  direction: MessageDirection;
-  source: string;
-  payload: unknown;
-}
-
 export interface PendingRequest {
   requestId: string;
   timestamp: string;
@@ -84,12 +87,6 @@ export interface PendingRequest {
   summary: string;
   confirmationRequired: boolean;
   catalogEntry?: CatalogEntry;
-}
-
-export interface MessageStore {
-  serverName: string;
-  messages: MessageRecord[];
-  pendingRequests: PendingRequest[];
 }
 
 export interface ResolvedToolPathResult {
