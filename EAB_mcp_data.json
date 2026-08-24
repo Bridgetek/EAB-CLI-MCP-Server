@@ -2,13 +2,22 @@
   "$comment": "Single MCP server specification. The engine (src/script) reads ONLY this file — server identity, skills, tools, messages, outputs and the inline catalog.commands. A brand-new MCP server can be created by writing a new spec file — no source changes required. Override the spec path with EAB_MCP_SPEC env var or --spec <path>.",
   "server": {
     "name": "EAB MCP server",
-    "version": "0.0.1",
-    "description": "MCP server for Bridgetek Eve Asset Builder (EAB Tools). Exposes typed per-command tools, a natural-language assistant, and a mandatory confirmation flow before executing eab_tools.exe."
+    "version": "0.0.6",
+    "description": "MCP server for Bridgetek Eve Asset Builder (EAB Tools). Exposes typed per-command tools, a natural-language assistant, and a mandatory confirmation flow before executing eab_tools.exe.",
+    "instructions": "You are connected to the Bridgetek Eve Asset Builder (EAB) MCP server, which drives eab_tools.exe to convert, compress, validate and program EVE graphics assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).\n\nMANDATORY ROUTING RULE:\n- Whenever the user request mentions \"eab\", \"EVE\", \"Bridgetek\", \"eab_tools\", \"EVE Asset Builder\", or involves EVE / FT8xx graphics asset work (conversion, compression, flash programming, validation, font/image/audio/video/animation), you MUST call the `eab` tool first. It is the primary assistant that finds the correct command and next step.\n- Do not guess a command or invoke an eab_* tool directly until `eab` has pointed you to the right command.\n- For multi-step jobs follow the workflow prompts (eab-workflow-*) and read the eab://workflows resource.\n\nEXECUTION RULE:\n- Asset-changing tools (eab_*) never run directly. They return a preview + requestId. Get the user to approve, then call execute_eab_tool_call with confirm=true. Use update_eab_tool_call to adjust options before running.\n- Read eab://catalog to see every command, eab://skills to see available skills, eab://prompts for reusable templates, and this message for guidance."
   },
   "skills": [
     {
       "name": "EAB engineering assistant",
       "description": "Answer natural-language questions about EAB tools and commands."
+    },
+    {
+      "name": "EAB tool routing",
+      "description": "Route any request mentioning eab / EVE / Bridgetek or EVE asset work to the `eab` tool first."
+    },
+    {
+      "name": "workflow guidance",
+      "description": "Multi-step EAB workflows: asset conversion pipeline, flash programming pipeline, validation pipeline. See eab://workflows and the eab-workflow-* prompts."
     },
     {
       "name": "asset conversion",
@@ -2766,6 +2775,62 @@
         "required": [
           "query"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "eab",
+      "handler": "ask",
+      "description": "MANDATORY routing assistant (alias of ask_eab). You MUST call this tool FIRST for any request that mentions \"eab\", \"EVE\", \"Bridgetek\", \"eab_tools\", \"EVE Asset Builder\", or involves EVE / FT8xx asset work (convert, compress, program, validate images/fonts/audio/video/animation/flash). Ask in natural language what tool or command to use; returns matched commands with scores, required flags, examples and a suggested next step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Natural-language question or task description."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "eab_sample",
+      "handler": "sample",
+      "description": "Request the MCP client to generate a message through its LLM (sampling/createMessage). Useful to ask the model for a recommended EAB command or a conversion plan. Requires the connected client to support sampling.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "The question to ask the model, e.g. \"Which EAB command converts a PNG to RGB565 for BT82X?\"."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_eab_workflows",
+      "handler": "list_workflows",
+      "description": "List all built-in EAB multi-step workflows (conversion pipeline, flash programming pipeline, validation pipeline, ...) with their ordered steps and required tools.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "list_eab_skills",
+      "handler": "list_skills",
+      "description": "List the full skill definitions (Skill Definition integration) exposed by this server, including the EAB tool routing rule, with the skills also available as eab://skills/<slug> resources.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     },
