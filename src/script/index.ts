@@ -1,10 +1,23 @@
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import {
+  CallToolRequestSchema,
+  CreateMessageRequestSchema,
+  CreateMessageResultSchema,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ListToolsRequestSchema,
+  ReadResourceRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
 import {
   buildCliArgs,
   buildCommandArgv,
@@ -25,8 +38,31 @@ import type { CatalogEntry, PendingRequest, ResolvedToolPathResult, ToolDefiniti
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-const projectRoot = resolve(__dirname, '..');
-const defaultSpecPath = resolve(projectRoot, '..', 'EAB_mcp_data.json');
+
+/**
+ * Locate EAB_mcp_data.json by walking up from the compiled bundle directory, so
+ * the same engine works from any distribution layout:
+ *   - repo  : src/dist            ->  <repo>/EAB_mcp_data.json
+ *   - vsix  : server/dist         ->  <extension>/server/EAB_mcp_data.json
+ *   - npm   : dist                ->  <package>/EAB_mcp_data.json
+ */
+function findDefaultSpecPath(): string {
+  let dir = __dirname;
+  for (let depth = 0; depth < 6; depth += 1) {
+    const candidate = resolve(dir, 'EAB_mcp_data.json');
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) {
+      break;
+    }
+    dir = parent;
+  }
+  return resolve(__dirname, '..', '..', 'EAB_mcp_data.json');
+}
+
+const defaultSpecPath = findDefaultSpecPath();
 
 // Spec resolution: env EAB_MCP_SPEC, then --spec <path>, then the default file.
 // A brand-new MCP server = a new spec file (plus its own catalog).
@@ -57,17 +93,73 @@ const typedToolDefinitions = typedCfg.enabled ? buildEabToolDefinitions(catalog,
 // In-memory store of pending (not-yet-confirmed) tool requests, keyed by requestId.
 const pendingRequests = new Map<string, PendingRequest>();
 
-const server = new Server(
-  {
-    name: serverName,
-    version: serverVersion,
-  },
-  {
-    capabilities: {
-      tools: {},
+// Handler registrations are collected and applied to EVERY Server instance, so a
+// single process can serve multiple transports (stdio, streamable HTTP, or both)
+// — each transport gets its own Server instance sharing the same handlers/state.
+const handlerRegistrations: Array<(srv: Server) => void> = [];
+/** Extract the MCP method name ('tools/list', 'tools/call', ...) from a schema. */
+function requestMethodName(schema: unknown): string {
+  const s = schema as { shape?: { method?: { value?: unknown } | string }; method?: unknown };
+  const shapeMethod = s.shape?.method;
+  if (typeof shapeMethod === 'string') {
+    return shapeMethod;
+  }
+  const value = (shapeMethod as { value?: unknown } | undefined)?.value;
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (typeof s.method === 'string') {
+    return s.method;
+  }
+  return 'request';
+}
+function registerHandler(
+  schema: Parameters<Server['setRequestHandler']>[0],
+  handler: Parameters<Server['setRequestHandler']>[1],
+): void {
+  const method = requestMethodName(schema);
+  handlerRegistrations.push((srv) => {
+    // Wrap the handler to log every incoming request method (tools/list,
+    // tools/call, resources/*, prompts/*) on stderr — visible in the
+    // "EAB MCP HTTP Server" / terminal output regardless of transport.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    srv.setRequestHandler(schema as any, (async (request: any) => {
+      process.stderr.write(`[mcp] method=${method}\n`);
+      return (handler as any)(request);
+    }) as any);
+  });
+}
+/** Most recently created Server instance — used by the sampling tool to send
+ * `sampling/createMessage` requests back to the connected client. */
+let activeServer: Server | null = null;
+
+function createEabServer(): Server {
+  const srv = new Server(
+    {
+      name: serverName,
+      version: serverVersion,
     },
-  },
-);
+    {
+      capabilities: {
+        tools: {},
+        resources: {},
+        prompts: {},
+      },
+      // Server Instructions: returned on initialize so the client feeds them to
+      // the model. Steers the model to route any request mentioning eab / EVE /
+      // Bridgetek through the `eab` tool first, and to always confirm before
+      // executing asset-changing commands.
+      instructions:
+        spec.server.instructions ??
+        'Bridgetek Eve Asset Builder (EAB) MCP server. For any request mentioning "eab", "EVE" or "Bridgetek", use the `eab` tool first. Read eab://catalog for the full command list.',
+    },
+  );
+  activeServer = srv;
+  for (const register of handlerRegistrations) {
+    register(srv);
+  }
+  return srv;
+}
 
 function findCommandEntry(commandName: string, targetChip?: string): CatalogEntry | undefined {
   return findCatalogEntry(catalog, commandName, targetChip);
@@ -461,6 +553,83 @@ for (const tool of typedToolDefinitions) {
   toolHandlerMap.set(tool.name, typedCfg.handler);
 }
 
+// ---------------------------------------------------------------------------
+// Workflows + skill definitions (MCP features).
+// The installed SDK (1.29.0, protocol 2025-11-25) has no native workflow/* or
+// skills/* protocol methods yet, so they are exposed as structured definitions
+// surfaced through tools (list_eab_workflows / list_eab_skills), resources
+// (eab://workflows, eab://skills/<slug>) and prompts (eab-workflow-*).
+// ---------------------------------------------------------------------------
+
+interface WorkflowStep {
+  tool: string;
+  action: string;
+  note?: string;
+}
+
+interface WorkflowDefinition {
+  name: string;
+  title: string;
+  description: string;
+  steps: WorkflowStep[];
+}
+
+const workflowDefinitions: WorkflowDefinition[] = [
+  {
+    name: 'eab-workflow-convert-asset',
+    title: 'Asset conversion pipeline',
+    description: 'Convert an image / font / audio / video / animation asset with EAB.',
+    steps: [
+      { tool: 'eab', action: 'Describe the source asset and target format to find the right command.', note: 'e.g. "Convert photo.png to RGB565 for BT82X".' },
+      { tool: 'eab_<command>', action: 'Call the typed command with the required options (chip_gen, input, output).', note: 'Returns a preview + requestId — nothing runs yet.' },
+      { tool: 'update_eab_tool_call', action: 'Adjust any option before running (optional).', note: 'Pass the requestId and the options to change.' },
+      { tool: 'execute_eab_tool_call', action: 'Run the command after the user approves.', note: 'confirm=true is mandatory.' },
+    ],
+  },
+  {
+    name: 'eab-workflow-program-flash',
+    title: 'Flash programming pipeline',
+    description: 'Build a flash image and program / verify SPI flash (destructive — needs explicit approval).',
+    steps: [
+      { tool: 'eab', action: 'Ask which flash command to use for the target chip.', note: 'e.g. "Program SPI flash for BT82X".' },
+      { tool: 'eab_flash_gen / eab_flash_prog', action: 'Prepare the command: build the image, then program / verify.', note: 'Flash programming is destructive.' },
+      { tool: 'execute_eab_tool_call', action: 'Run each step only after explicit user confirmation.', note: 'Never auto-run flash steps.' },
+    ],
+  },
+  {
+    name: 'eab-workflow-validate-asset',
+    title: 'Validation / inspection pipeline',
+    description: 'Validate an image or font, or disassemble a display list.',
+    steps: [
+      { tool: 'eab', action: 'Ask which validation command matches the asset.', note: 'e.g. "Validate this font file".' },
+      { tool: 'eab_font_info / eab_img / eab_disasm', action: 'Prepare the validation command with the asset path.', note: 'Validations are read-only.' },
+      { tool: 'execute_eab_tool_call', action: 'Run after the user approves the options.', note: 'confirm=true.' },
+    ],
+  },
+];
+
+/** Slugify a skill name for use in a resource URI, e.g. "EAB tool routing" -> "eab-tool-routing". */
+function skillSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/** Extract readable text from a sampling result content block. */
+function samplingText(content: unknown): string {
+  if (typeof content === 'string') {
+    return content;
+  }
+  if (Array.isArray(content)) {
+    return content.map(samplingText).filter(Boolean).join('\n');
+  }
+  if (content && typeof content === 'object' && 'text' in content) {
+    return String((content as { text: unknown }).text ?? '');
+  }
+  return JSON.stringify(content);
+}
+
 type HandlerFn = (args: unknown) => Promise<unknown> | unknown;
 
 const handlers: Record<string, HandlerFn> = {
@@ -506,9 +675,73 @@ const handlers: Record<string, HandlerFn> = {
     return findRelevantEabTool(catalog, payload.task, spec.messages);
   },
   suggest: (args) => suggestEabCommand(args),
+  // MCP sampling: request the connected client to generate a message via its LLM.
+  sample: async (args) => {
+    const payload = (args ?? {}) as { query?: string };
+    const srv = activeServer;
+    if (!srv) {
+      return { status: 'unavailable', message: 'No active MCP session to sample from.' };
+    }
+    const clientCaps = srv.getClientCapabilities?.();
+    if (!clientCaps?.sampling) {
+      return {
+        status: 'unsupported',
+        message: 'The connected MCP client does not support sampling (sampling/createMessage), so no model output could be requested.',
+      };
+    }
+    const query = payload.query?.trim();
+    if (!query) {
+      return { status: 'invalid_request', message: msg('missing_query') };
+    }
+    try {
+      const result = await srv.request(
+        {
+          method: 'sampling/createMessage',
+          params: {
+            messages: [{ role: 'user', content: { type: 'text', text: query } }],
+            systemPrompt: spec.server.instructions,
+            maxTokens: 500,
+            temperature: 0.2,
+            includeContext: 'none',
+          },
+        },
+        CreateMessageResultSchema,
+      );
+      return {
+        status: 'ok',
+        query,
+        model: result.model,
+        stopReason: result.stopReason ?? null,
+        text: samplingText(result.content),
+      };
+    } catch (err) {
+      return { status: 'failed', message: err instanceof Error ? err.message : String(err) };
+    }
+  },
+  list_workflows: () => ({
+    status: 'ok',
+    count: workflowDefinitions.length,
+    workflows: workflowDefinitions.map((workflow) => ({
+      name: workflow.name,
+      title: workflow.title,
+      description: workflow.description,
+      steps: workflow.steps,
+    })),
+    note: 'Workflows are also available as the eab://workflows resource and as eab-workflow-* prompt templates.',
+  }),
+  list_skills: () => ({
+    status: 'ok',
+    count: spec.skills.length,
+    skills: spec.skills.map((skill) => ({
+      name: skill.name,
+      description: skill.description ?? '',
+      uri: `eab://skills/${skillSlug(skill.name)}`,
+    })),
+    note: 'For any request mentioning eab / EVE / Bridgetek you MUST use the `eab` tool first. Skills are also exposed as eab://skills/<slug> resources.',
+  }),
 };
 
-server.setRequestHandler(ListToolsRequestSchema, async () => ({
+registerHandler(ListToolsRequestSchema, async () => ({
   tools: allTools.map((tool) => ({
     name: tool.name,
     description: tool.description,
@@ -516,7 +749,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
   })),
 }));
 
-server.setRequestHandler(CallToolRequestSchema, async (request) => {
+registerHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
   const respond = (payload: unknown, isError = false) => {
@@ -546,9 +779,545 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   );
 });
 
+// ---------------------------------------------------------------------------
+// Resources (MCP protocol): expose the spec + command catalog as read-only
+// resources so agents can discover commands without guessing.
+// ---------------------------------------------------------------------------
+
+/** JSON-serializable snapshot of the catalog for resource exposure. */
+function catalogResourcePayload(): unknown {
+  return {
+    serverName,
+    serverVersion,
+    summary: summarizeCatalog(catalog),
+    skills: spec.skills,
+    commands: catalog.map((entry) => ({
+      commandName: entry.commandName,
+      targetChip: entry.targetChip,
+      chipGen: entry.chipGen ?? null,
+      toolName: entry.toolName,
+      descriptionShort: entry.descriptionShort,
+      arguments: entry.arguments,
+    })),
+  };
+}
+
+// One resource per skill definition (Skill Definition integration):
+// eab://skills/<slug> resolves to that skill's full definition.
+const skillResourceDefinitions = spec.skills.map((skill) => ({
+  uri: `eab://skills/${skillSlug(skill.name)}`,
+  name: `Skill: ${skill.name}`,
+  description: skill.description ?? `Skill definition for ${skill.name}.`,
+  mimeType: 'application/json',
+  body: () => ({
+    ...skill,
+    usage: `Follow eab://instructions and route any EAB / EVE / Bridgetek request through the \`eab\` tool first.`,
+  }),
+}));
+
+const resourceDefinitions = [
+  {
+    uri: 'eab://catalog',
+    name: 'EAB command catalog',
+    description: 'Full catalog of every EAB command and its arguments.',
+    mimeType: 'application/json',
+    body: () => catalogResourcePayload(),
+  },
+  {
+    uri: 'eab://skills',
+    name: 'EAB engineering skills',
+    description: 'Capabilities / skills the EAB server supports (see eab://skills/<slug> for each definition).',
+    mimeType: 'application/json',
+    body: () => ({ skills: spec.skills }),
+  },
+  {
+    uri: 'eab://server',
+    name: 'EAB server info',
+    description: 'Server identity, version and spec path.',
+    mimeType: 'application/json',
+    body: () => ({ serverName, serverVersion, specPath }),
+  },
+  {
+    uri: 'eab://instructions',
+    name: 'EAB server instructions',
+    description: 'Server Instructions returned on initialize — mandatory tool-routing guidance for the model.',
+    mimeType: 'text/plain',
+    body: () => spec.server.instructions ?? 'EAB MCP server instructions.',
+  },
+  {
+    uri: 'eab://tools',
+    name: 'EAB MCP tools',
+    description: 'Every MCP tool exposed by this server with its JSON schema.',
+    mimeType: 'application/json',
+    body: () => ({
+      tools: allTools.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        inputSchema: tool.inputSchema,
+        handler: tool.handler ?? null,
+      })),
+    }),
+  },
+  {
+    uri: 'eab://prompts',
+    name: 'EAB prompt templates',
+    description: 'Reusable MCP prompt templates (list, convert, compress, validate, workflows, sampling).',
+    mimeType: 'application/json',
+    body: () => ({
+      prompts: promptDefinitions.map((prompt) => ({
+        name: prompt.name,
+        description: prompt.description,
+        arguments: prompt.args,
+      })),
+    }),
+  },
+  {
+    uri: 'eab://workflows',
+    name: 'EAB workflows',
+    description: 'Built-in multi-step EAB workflows with ordered steps and required tools.',
+    mimeType: 'application/json',
+    body: () => ({ workflows: workflowDefinitions }),
+  },
+  ...skillResourceDefinitions,
+];
+
+registerHandler(ListResourcesRequestSchema, async () => ({
+  resources: resourceDefinitions.map((r) => ({
+    uri: r.uri,
+    name: r.name,
+    description: r.description,
+    mimeType: r.mimeType,
+  })),
+}));
+
+registerHandler(ReadResourceRequestSchema, async (request) => {
+  const uri = request.params.uri;
+  let def: { uri: string; name?: string; description?: string; mimeType: string; body: () => unknown } | undefined =
+    resourceDefinitions.find((r) => r.uri === uri);
+  if (!def && uri.startsWith('eab://skills/')) {
+    // Dynamic per-skill resource: eab://skills/<slug>.
+    const slug = uri.slice('eab://skills/'.length);
+    const skill = spec.skills.find((item) => skillSlug(item.name) === slug);
+    if (skill) {
+      def = {
+        uri,
+        mimeType: 'application/json',
+        body: () => ({ ...skill }),
+      };
+    }
+  }
+  if (!def) {
+    throw new Error(`Unknown resource: ${uri}`);
+  }
+  return {
+    contents: [
+      {
+        uri: def.uri,
+        mimeType: def.mimeType,
+        text: JSON.stringify(def.body(), null, 2),
+      },
+    ],
+  };
+});
+
+// ---------------------------------------------------------------------------
+// Prompts (MCP protocol): reusable prompt templates that guide agents toward
+// correct EAB command usage.
+// ---------------------------------------------------------------------------
+
+const promptDefinitions = [
+  {
+    name: 'eab-list-commands',
+    description: 'List every available EAB command and what it does.',
+    args: [],
+    build: () => ({
+      description: 'Discover what EAB commands are available.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Read the eab://catalog resource, then summarize the available EAB commands grouped by purpose.`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-convert-asset',
+    description: 'Guide converting an asset (image / font / audio / video / animation) with EAB.',
+    args: [{ name: 'task', description: 'What to convert and from/to what format.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Convert an asset with the EAB tools.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Use the EAB MCP tools to handle this asset conversion task. Start by reading eab://catalog to pick the right command, then prepare the tool call and get user confirmation before executing.\n\nTask: ${vars.task ?? ''}`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-program-flash',
+    description: 'Guide programming a flash image onto SPI flash (destructive; needs confirmation).',
+    args: [{ name: 'image', description: 'Path to the flash image to program.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Program a flash image onto SPI flash.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Program the flash image at "${vars.image ?? ''}" onto the target device. This is a destructive operation — you MUST go through the full prepare → confirm → execute flow and never run it without explicit user confirmation.`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-ask',
+    description: 'Route an EAB / EVE / Bridgetek question to the `eab` tool first.',
+    args: [{ name: 'query', description: 'Natural-language question about EAB commands or assets.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Ask the EAB assistant for the right command.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Call the \`eab\` tool (the mandatory routing assistant) with this query, then follow its suggested next step: "${vars.query ?? ''}"`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-compress-asset',
+    description: 'Guide compressing / decompressing an asset with zlib or zopfli.',
+    args: [{ name: 'asset', description: 'Path to the asset to compress.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Compress an asset with EAB.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Use the EAB MCP tools to compress the asset at "${vars.asset ?? ''}". Start by reading eab://catalog or calling the \`eab\` tool to pick the right command, then go through prepare → confirm → execute.`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-validate-asset',
+    description: 'Guide validating / inspecting an image, font, raw buffer or display list.',
+    args: [{ name: 'asset', description: 'Path to the asset to validate / inspect.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Validate an asset with EAB.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Validate / inspect the asset at "${vars.asset ?? ''}" using the EAB MCP tools (read-only commands). Ask the \`eab\` tool which command matches, then run it through the confirmation flow.`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-workflow-convert-asset',
+    description: 'Run the full asset-conversion workflow (convert → adjust → execute).',
+    args: [{ name: 'task', description: 'What to convert and from/to what format.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Multi-step asset conversion workflow.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Follow the "Asset conversion pipeline" workflow (see eab://workflows and list_eab_workflows):\n1) Call the \`eab\` tool to find the right command for: "${vars.task ?? ''}"\n2) Call the matching eab_<command> tool with the required options (chip_gen, input, output) — it returns a preview + requestId\n3) If needed, adjust options with update_eab_tool_call\n4) After the user approves, execute with execute_eab_tool_call confirm=true.`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-workflow-program-flash',
+    description: 'Run the full flash-programming workflow (build image → program / verify).',
+    args: [{ name: 'target', description: 'Target chip and flash image description.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Multi-step flash programming workflow (destructive).',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Follow the "Flash programming pipeline" workflow (see eab://workflows and list_eab_workflows). This is DESTRUCTIVE — every step MUST get explicit user confirmation before executing:\n1) Ask the \`eab\` tool which flash command to use for: "${vars.target ?? ''}"\n2) Prepare the build / program command\n3) Execute each step only after the user approves (execute_eab_tool_call confirm=true).`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-workflow-validate-asset',
+    description: 'Run the validation / inspection workflow.',
+    args: [{ name: 'asset', description: 'Path to the asset to validate / inspect.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Multi-step validation workflow.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Follow the "Validation / inspection pipeline" workflow (see eab://workflows and list_eab_workflows):\n1) Ask the \`eab\` tool which validation command matches: "${vars.asset ?? ''}"\n2) Prepare the read-only command\n3) Execute after the user approves (execute_eab_tool_call confirm=true).`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-sample',
+    description: 'Ask the model (via client sampling) to recommend an EAB command or plan.',
+    args: [{ name: 'query', description: 'Question for the model.', required: true }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Sample the model for an EAB recommendation.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `Call the \`eab_sample\` tool to request a model-generated recommendation for: "${vars.query ?? ''}". If the client does not support sampling, fall back to the \`eab\` tool instead.`,
+          },
+        },
+      ],
+    }),
+  },
+];
+
+registerHandler(ListPromptsRequestSchema, async () => ({
+  prompts: promptDefinitions.map((p) => ({
+    name: p.name,
+    description: p.description,
+    arguments: p.args,
+  })),
+}));
+
+registerHandler(GetPromptRequestSchema, async (request) => {
+  const prompt = promptDefinitions.find((p) => p.name === request.params.name);
+  if (!prompt) {
+    throw new Error(`Unknown prompt: ${request.params.name}`);
+  }
+  const vars: Record<string, string> = {};
+  for (const [name, value] of Object.entries(request.params.arguments ?? {})) {
+    if (value !== undefined) {
+      vars[name] = String(value);
+    }
+  }
+  return prompt.build(vars);
+});
+
+// --- Transport selection ------------------------------------------------------
+// stdio (default) for the VS Code built-in MCP client, or a local Streamable
+// HTTP MCP endpoint (used by the VS Code extension to let Codex / other MCP
+// clients connect over http://127.0.0.1:<port>/mcp).
+//
+// Flags:  --transport <stdio|http>  --port <n>  --host <ip>
+// Env:    EAB_MCP_TRANSPORT | EAB_MCP_PORT | EAB_MCP_HOST
+
+function resolveTransportConfig(): { transport: 'stdio' | 'http' | 'both'; port: number; host: string } {
+  const argv = process.argv;
+  const flag = (name: string): string | undefined => {
+    const i = argv.indexOf(name);
+    return i >= 0 && argv[i + 1] ? argv[i + 1] : undefined;
+  };
+  const raw = (flag('--transport') || process.env.EAB_MCP_TRANSPORT || 'stdio').toLowerCase();
+  const port = Number(flag('--port') || process.env.EAB_MCP_PORT || '8397');
+  const host = flag('--host') || process.env.EAB_MCP_HOST || '127.0.0.1';
+  return {
+    transport: raw === 'http' ? 'http' : raw === 'both' ? 'both' : 'stdio',
+    port: Number.isFinite(port) && port > 0 ? Math.trunc(port) : 8397,
+    host,
+  };
+}
+
+function readJsonBody(req: IncomingMessage): Promise<unknown> {
+  return new Promise((resolvePromise) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw.trim()) {
+        resolvePromise({});
+        return;
+      }
+      try {
+        resolvePromise(JSON.parse(raw));
+      } catch {
+        resolvePromise({});
+      }
+    });
+    req.on('error', () => resolvePromise({}));
+  });
+}
+
+/** Friendly HTML page for humans hitting the root or /mcp in a browser. */
+function sendHelpHtml(res: ServerResponse, port: number): void {
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+  res.end(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>EAB MCP Server</title>
+<style>body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:760px;margin:40px auto;padding:0 16px;line-height:1.55;color:#1f2430}code,pre{background:#f2f3f5;padding:2px 5px;border-radius:4px}pre{padding:12px;overflow-x:auto}h1{border-bottom:1px solid #e3e5e8;padding-bottom:10px}</style>
+</head><body>
+<h1>EAB MCP Server v${serverVersion}</h1>
+<p>This is the local <b>Streamable HTTP MCP</b> endpoint hosted by the Bridgetek EAB VS Code extension.
+It is meant to be consumed by an MCP client (e.g. OpenAI Codex), not a web browser.</p>
+<p><b>MCP endpoint:</b> <code>http://127.0.0.1:${port}/mcp</code></p>
+<p><b>Add to Codex config.toml:</b></p>
+<pre>[mcp_servers.eab]
+url = "http://127.0.0.1:${port}/mcp"
+tool_timeout_sec = 120</pre>
+<p><b>Health (JSON):</b> <a href="/health">/health</a></p>
+</body></html>`,
+  );
+}
+
+async function serveHttp(port: number, host: string): Promise<void> {
+  // Stateful transport: a session ID is minted on initialize and must be sent
+  // back (Mcp-Session-Id header) on subsequent requests. Connections and message
+  // history are kept in memory for the lifetime of this process.
+  const transport = new StreamableHTTPServerTransport({
+    sessionIdGenerator: () => randomUUID(),
+  });
+  const srv = createEabServer();
+  await srv.connect(transport);
+
+  const httpServer = createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    try {
+      // Programmatic health endpoint (JSON) for tools/scripts.
+      if (req.method === 'GET' && req.url === '/health') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            name: serverName,
+            version: serverVersion,
+            status: 'ok',
+            endpoint: '/mcp',
+            url: `http://${host}:${port}/mcp`,
+          }),
+        );
+        return;
+      }
+
+      // Root path: friendly HTML page for humans (browsers).
+      if (req.url === '/') {
+        sendHelpHtml(res, port);
+        return;
+      }
+
+      if (req.url !== '/mcp') {
+        res.writeHead(404, { 'content-type': 'text/plain' });
+        res.end('Not Found');
+        return;
+      }
+
+      // A plain browser hitting /mcp can't do MCP — show a friendly page instead
+      // of the transport's cryptic "Not Acceptable" error. Real MCP clients send
+      // `Accept: text/event-stream` (GET/SSE) or application/json (POST).
+      const accept = req.headers.accept || '';
+      if (req.method === 'GET' && !accept.includes('text/event-stream')) {
+        sendHelpHtml(res, port);
+        return;
+      }
+
+      const body = req.method === 'POST' ? await readJsonBody(req) : undefined;
+      const method =
+        body && typeof body === 'object' ? (body as { method?: string }).method ?? undefined : undefined;
+      const sessionId = req.headers['mcp-session-id'] ? String(req.headers['mcp-session-id']) : '-';
+      process.stderr.write(`[mcp] ${req.method} ${req.url} session=${sessionId}${method ? ` method=${method}` : ''}\n`);
+      await transport.handleRequest(req, res, body);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!res.headersSent) {
+        res.writeHead(500, { 'content-type': 'text/plain' });
+        res.end(message);
+      } else {
+        res.end();
+      }
+    }
+  });
+
+  await new Promise<void>((resolvePromise, rejectPromise) => {
+    httpServer.once('error', rejectPromise);
+    httpServer.listen(port, host, () => resolvePromise());
+  });
+
+  process.stderr.write(`[eab] Streamable HTTP MCP server listening on http://${host}:${port}/mcp\n`);
+}
+
+/** Serve BOTH transports in a single process: stdio + local Streamable HTTP. */
+async function serveBoth(port: number, host: string): Promise<void> {
+  const stdioServer = createEabServer();
+  await stdioServer.connect(new StdioServerTransport());
+  await serveHttp(port, host);
+}
+
+/** CLI help printed for `--help` / `-h` (e.g. `eab-mcp-server --help`). */
+function printHelp(): string {
+  return [
+    `${serverName} v${serverVersion}`,
+    '',
+    'A Model Context Protocol (MCP) server that lets AI agents drive Bridgetek',
+    'EVE Asset Builder (EAB) Tools (eab_tools.exe) to convert, compress, validate',
+    'and program EVE graphics assets (images, fonts, audio, video, GIF animations,',
+    'raw pixel buffers, SPI flash images).',
+    '',
+    'Usage:',
+    '  eab-mcp-server [options]',
+    '',
+    'Options:',
+    '  --transport <stdio|http|both>  Transport to serve (default: stdio)',
+    '  --port <n>                     HTTP port when transport is http/both (default: 8397)',
+    '  --host <ip>                    HTTP host to bind (default: 127.0.0.1)',
+    '  --spec <path>                  Path to an alternative EAB_mcp_data.json spec',
+    '  -h, --help                     Show this help and exit',
+    '',
+    'Environment:',
+    '  EAB_MCP_TRANSPORT              Same as --transport',
+    '  EAB_MCP_PORT                   Same as --port',
+    '  EAB_MCP_HOST                   Same as --host',
+    '  EAB_MCP_SPEC                   Path to an alternative spec file',
+    '  EAB_TOOLS_PATH                 Absolute path to eab_tools.exe (auto-discovered when unset)',
+    '',
+    'MCP client config:',
+    '  npm install -g eab-mcp-server',
+    '  { "command": "eab-mcp-server" }',
+    '  # or',
+    '  npm install eab-mcp-server',
+    '  { "command": "npx", "args": ["eab-mcp-server"] }',
+    '',
+  ].join('\n');
+}
+
 async function main(): Promise<void> {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    process.stdout.write(printHelp());
+    return;
+  }
+  const { transport, port, host } = resolveTransportConfig();
+  if (transport === 'http') {
+    await serveHttp(port, host);
+    return;
+  }
+  if (transport === 'both') {
+    await serveBoth(port, host);
+    return;
+  }
+  const stdioServer = createEabServer();
+  await stdioServer.connect(new StdioServerTransport());
 }
 
 main().catch((error: unknown) => {

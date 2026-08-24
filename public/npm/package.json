@@ -1,0 +1,43 @@
+{
+  "name": "@bridgetek/eab-mcp-server",
+  "version": "0.0.4",
+  "description": "Bridgetek Eve Asset Builder (EAB) MCP server. Drives eab_tools.exe for AI agents — convert, compress, validate and program EVE graphics assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "@bridgetek/eab-mcp-server": "dist/index.js"
+  },
+  "files": [
+    "dist/index.js",
+    "EAB_mcp_data.json",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/bundle.mjs",
+    "prepack": "npm run build",
+    "prepublishOnly": "npm run build",
+    "package": "npm pack",
+    "publish": "npm publish --access public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model context protocol",
+    "Bridgetek",
+    "eve",
+    "eab",
+    "asset builder",
+    "eab_tools",
+    "ft4222",
+    "mpsse"
+  ],
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

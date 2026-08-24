@@ -28,7 +28,13 @@ export interface SpecCatalogCommand {
 
 /** The single MCP server specification, loaded from EAB_mcp_data.json. */
 export interface McpSpec {
-  server: { name: string; version: string; description?: string };
+  server: {
+    name: string;
+    version: string;
+    description?: string;
+    /** Server Instructions — returned to the client on initialize to steer the model. */
+    instructions?: string;
+  };
   skills: SkillSpec[];
   messages: Record<string, string>;
   outputs: {
