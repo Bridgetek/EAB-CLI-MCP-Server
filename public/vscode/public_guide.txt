@@ -53,12 +53,14 @@ it:
 This runs the "vscode:prepublish" script (compile + bundle:server) and then
 packages everything into:
 
-    public-vsix/bridgetek-eab-mcp-server-extension-0.0.1.vsix
+    public-vsix/bridgetek-eab-mcp-server-extension-0.0.6.vsix
 
 The .vsix bundles:
   - out/extension.js            (the extension host entry point)
   - server/dist/index.js        (the bundled MCP server, self-contained ESM)
   - server/EAB_mcp_data.json    (the spec / command catalog)
+  - scripts/eab-mcp-launcher.mjs, setup-codex.mjs, eab-mcp-server.cmd
+                                (Codex onboarding: HTTP bridge registration + stdio fallback)
   - package.json, readme.md, changelog.md, LICENSE.txt, images/icon.png
 
 To control the exact package target, you can also run:
@@ -76,7 +78,7 @@ directory first.
 Install the built package into a local VS Code to smoke-test it before
 publishing:
 
-    code --install-extension public-vsix/bridgetek-eab-mcp-server-extension-0.0.1.vsix
+    code --install-extension public-vsix/bridgetek-eab-mcp-server-extension-0.0.6.vsix
 
 Then reload VS Code, open the Command Palette, and confirm:
 
@@ -160,7 +162,7 @@ Your extension then appears at:
 8. Manage and update a published extension
 ------------------------------------------------------------------------------
 
-- Update the version in package.json ("version": "0.0.1") before each publish.
+- Update the version in package.json ("version": "0.0.6") before each publish.
   vsce refuses to publish a version that already exists.
 - Update CHANGELOG.md and README.md — both are shown on the Marketplace page.
 - Unpublish / remove an extension (caution: irreversible for existing users):
@@ -205,7 +207,7 @@ Your extension then appears at:
   cd public/vscode
   npm install                              # once
   npm run package                          # build .vsix
-  code --install-extension public-vsix/bridgetek-eab-mcp-server-extension-0.0.1.vsix   # test
+  code --install-extension public-vsix/bridgetek-eab-mcp-server-extension-0.0.6.vsix   # test
   npx @vscode/vsce login Bridgetek        # once, with PAT
   npm run publish                          # publish to Marketplace
 

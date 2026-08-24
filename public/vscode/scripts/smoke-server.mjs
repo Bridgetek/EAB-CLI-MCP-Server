@@ -57,7 +57,7 @@ send({
   params: {
     protocolVersion: '2024-11-05',
     capabilities: {},
-    clientInfo: { name: 'smoke-test', version: '0.0.1' },
+    clientInfo: { name: 'smoke-test', version: '0.0.6' },
   },
 });
 

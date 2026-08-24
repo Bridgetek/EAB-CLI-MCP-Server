@@ -1,80 +1,50 @@
 # Bridgetek EAB MCP Server Extension
 
-**Bridgetek Eve Asset Builder (EAB) MCP server** packaged as a Visual Studio Code extension so it can be installed from the [VS Code Marketplace](https://marketplace.visualstudio.com/).
+**Bridgetek Eve Asset Builder (EAB) MCP server** as a Visual Studio Code extension — a Model Context Protocol (MCP) server that lets AI agents drive **Bridgetek EAB Tools** (`eab_tools.exe`) to convert, compress, validate and program EVE graphics assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).
 
-This extension provides a Model Context Protocol (MCP) server that lets AI agents drive **Bridgetek EAB Tools** (`eab_tools.exe`) to convert, validate, compress, inspect and program EVE assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).
+It exposes typed per-command tools (`eab_*`), a natural-language assistant (the mandatory `eab` routing tool), Server Instructions, resources, prompt templates, workflows and sampling — all backed by a **mandatory user-confirmation flow** before any `eab_tools.exe` command runs.
 
-It is built on the spec-driven engine from `EAB-CLI-MCP-Server`: a single `server/EAB_mcp_data.json` defines the server identity, the full command catalog, and every MCP tool.
+This is one of three distributions of the same server — also available as an **npm package** and to **run from source code** (see `public/npm/README.md` and the repo-root `README.md`).
 
-## Features
+Github: https://github.com/BridgetekChip/EAB-CLI-MCP-Server
 
-- **Typed per-command tools** — every EAB command is exposed as its own MCP tool (`eab_img_cvt`, `eab_font`, `eab_audio`, `eab_video`, `eab_flash_prog`, …) with a JSON schema generated from the catalog.
-- **Natural-language assistant** — `ask_eab`, `suggest_eab_command`, `explain_eab_command` and `find_relevant_eab_tool` let an agent discover the right command from plain English.
-- **Chip-selector** — supports both `82x` (BT82X) and `pre82x` (legacy) command families.
-- **Mandatory confirmation flow** — `eab_*` tools never run directly. They return a preview + `requestId`; execution only happens through `execute_eab_tool_call` with `confirm=true` after the user approves. `update_eab_tool_call` lets you adjust options before running.
-- **Fully self-contained** — the MCP server and the `@modelcontextprotocol/sdk` are bundled into the extension; no separate npm install needed.
+## Quick Start
 
-## Requirements
+1. Install the extension from the **VS Code Marketplace** (or locally with `code --install-extension <path>.vsix`).
+2. Open the **Command Palette** (`Ctrl+Shift+P`) and run **`EAB MCP Server: Input eab_tools.exe`** to select a detected EAB installation or enter the full path to `eab_tools.exe`.
+3. **Reload Window** to start the MCP server.
+4. Ask your agent (e.g. in Copilot Chat):
 
-- **VS Code 1.102.0 or newer** (for the built-in MCP client support).
-- **Node.js 18+** on the user's machine (the bundled server runs locally via `node`).
-- **Bridgetek EAB installed** on the machine — install from https://brtchip.com/eab/. The server auto-discovers `eab_tools.exe` under `C:\Users\Public\Documents\EVE Asset Builder\<version>\tools\eab_tools.exe`, or you can set a path in the settings below.
-
-## Getting started
-
-1. Install this extension from the Marketplace (or `code --install-extension bridgetek-eab-mcp-server-extension-0.0.1.vsix` for a local build).
-2. Reload / enable the MCP server in your MCP client (VS Code Copilot, Cursor, Claude Code, Cline, …). With VS Code, the server is registered via `contributes.mcp` automatically; you may need to confirm/trust it the first time.
-3. Ask your agent questions like:
    - *"List the available EAB tools."*
    - *"Convert image.png to RGB565 for BT82X."*
    - *"Build a font from my TTF file."*
    - *"Program this flash image onto the SPI flash."*
 
-## Settings
+**Requirements:** Bridgetek EAB installed from https://brtchip.com/eab/ (or provide the path to `eab_tools.exe`). The server auto-discovers `eab_tools.exe` under `C:\Users\Public\Documents\EVE Asset Builder\<version>\tools\eab_tools.exe`.
 
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `eabMCP.eabToolPath` | string | `""` | Absolute path to `eab_tools.exe`. When empty, the server auto-discovers it. |
-| `eabMCP.specPath` | string | `""` | Optional path to an alternative `EAB_mcp_data.json` spec. |
+## Usage Examples
 
-## Extension commands
+> Typed `eab_*` tools **never run the CLI directly** — they return a preview + `requestId`. Execution requires an explicit final confirmation via `execute_eab_tool_call` with `confirm: true`.
 
-- **`eabMCP.registerServer`** — (Re)register the MCP server through the VS Code MCP client API.
-- **`eabMCP.showInfo`** — Show the resolved entry point, spec path and `EAB_TOOL_PATH`.
+- **Find the right command** — call `eab` (or `ask_eab`) with `query = "convert an image to RGB565"`; it returns `img_cvt` as the best match, with required flags and an example invocation.
+- **Convert an image** — call `eab_img_cvt` with `{ "input": "assets/logo.png", "output_dir": "./out", "format": "RGB565", "chip_gen": "82x" }` → get a `requestId`; adjust options with `update_eab_tool_call` if needed; then `execute_eab_tool_call` with `{ "requestId": "...", "confirm": true }`.
+- **Build a font** — `eab_font` with the TTF/OTF path and an output folder.
+- **Program SPI flash** — `eab_flash_gen` / `eab_flash_prog` (always gated behind confirmation — never auto-run).
+- **Compress assets** — `eab_compress` (zlib / zopfli) — a legacy "Both" command with no `chip_gen`.
+- **Explain a command** — `explain_eab_command` with `command = "img_cvt"` returns the chip, every option and an example invocation.
 
-## Confirmation flow (safety)
+## MCP Client configuration (full list)
 
-All `eab_*` execution tools require an explicit, two-step confirmation before any command is run against `eab_tools.exe`:
+The extension registers the EAB MCP server **automatically** — no `mcp.json` editing needed. Depending on the client:
 
-1. **Prepare** — the tool returns a preview, `requestId` and the resolved `options`.
-2. **Update (optional)** — adjust `options`.
-3. **Execute** — only `execute_eab_tool_call` with `confirm=true` invokes the CLI.
+| Client | How to connect |
+|---|---|
+| **VS Code / Copilot Chat** | **Automatic.** The extension registers the server via `mcpServerDefinitionProviders`; it appears in **MCP: List Servers** and is started on demand. Just **Reload Window** after installing and (if prompted) trust/enable the server. |
+| **Codex (app / CLI)** | **Automatic + HTTP.** On every VS Code launch the extension starts a local Streamable HTTP MCP server at `http://127.0.0.1:8397/mcp` and registers it with Codex (`codex mcp add` + `~/.codex/config.toml`). Restart Codex, then ask it to *"list the available eab tools"*. |
+| **Other MCP clients (Cursor, Claude Code, Cline, Gemini CLI, Windsurf, …)** | Point them at the local HTTP endpoint `http://127.0.0.1:8397/mcp` (VS Code must be running with this extension), or use the **npm package** (`@bridgetek/eab-mcp-server`) for a standalone stdio server — see the npm package readme. |
 
-This prevents an agent from silently running destructive flash operations (erase / program / verify).
-
-## Development
-
-```bash
-# From public/vscode
-npm install
-npm run compile          # build extension.ts -> out/
-npm run bundle:server    # bundle MCP server -> server/dist/index.js + server/EAB_mcp_data.json
-npm run package          # produce bridgetek-eab-mcp-server-extension-0.0.1.vsix under public-vsix/
-```
-
-## Publishing to the VS Code Marketplace
-
-1. Create a publisher at https://marketplace.visualstudio.com/manage and obtain a **Personal Access Token** (scope `Marketplace > Manage`).
-2. `npx @vscode/vsce login <your-publisher>`
-3. `npm run publish` (or `npx @vscode/vsce publish`).
-4. The extension appears at `https://marketplace.visualstudio.com/items?itemName=<publisher>.eab-mcp-server`.
-
-> Important: VS Code Marketplace only accepts *extensions*. This repo packages the MCP server *as* an extension — that is the supported mechanism for distributing an MCP server through Marketplace. Microsoft's MCP extension support gives Marketplace-distributed extensions the ability to declare MCP servers; note that this capability is evolving and may require approval/trust on the client side.
+Optional VS Code settings (`eabMCP.*`): `eabToolPath` (path to `eab_tools.exe`), `specPath` (alternative spec), `httpEnabled` / `httpPort` (Codex HTTP endpoint, default `8397`), `autoRegisterCodex`.
 
 ## License
 
 [MIT](LICENSE)
-
-## Release notes
-
-See [CHANGELOG.md](CHANGELOG.md).

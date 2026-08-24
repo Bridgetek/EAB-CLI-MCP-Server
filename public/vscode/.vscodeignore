@@ -5,6 +5,10 @@
 # Source & build tooling (not shipped)
 src/**
 scripts/**
+# ...but the portable Codex / non-VS-Code MCP onboarding scripts ARE shipped:
+!scripts/eab-mcp-launcher.mjs
+!scripts/eab-mcp-server.cmd
+!scripts/setup-codex.mjs
 
 # Keep the compiled extension entrypoint, but exclude other build artifacts.
 out/**
@@ -17,12 +21,16 @@ node_modules/**
 *.tsbuildinfo
 .gitignore
 *.vsix
+# Build output directory — never ship it inside the package.
+public-vsix/**
 # Source logo asset (its content ships as images/icon.png, which is the package icon).
 Bridgetek-logo.png
+# Dev-facing readme; NOT shipped (README.md is the lean end-user marketplace readme).
+README.dev.md
 
 # The bundled MCP server + spec under server/ ARE shipped.
+# README.md (end-user lean readme), LICENSE, CHANGELOG ship to the Marketplace by default.
 # Explicitly allow the artifacts we need to ship (in case of any default ignores):
-!README.md
 !LICENSE
 !CHANGELOG.md
 !images/**

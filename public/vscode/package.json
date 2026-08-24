@@ -2,7 +2,7 @@
   "name": "bridgetek-eab-mcp-server-extension",
   "displayName": "Bridgetek EAB MCP Server Extension",
   "description": "Bridgetek Eve Asset Builder MCP server for AI agents. Exposes typed per-command tools, a natural-language assistant, and a mandatory confirmation flow before executing eab_tools.exe.",
-  "version": "0.0.1",
+  "version": "0.0.6",
   "publisher": "Bridgetek",
   "license": "MIT",
   "engines": {
@@ -22,7 +22,7 @@
     "ft4222",
     "mpsse"
   ],
-  "activationEvents": [],
+  "activationEvents": ["onStartupFinished"],
   "main": "./out/extension.js",
   "icon": "images/icon.png",
   "galleryBanner": {
@@ -42,17 +42,20 @@
       {
         "command": "eabMCP.inputToolPath",
         "title": "EAB MCP server: Input eab_tools.exe"
+      },
+      {
+        "command": "eabMCP.restartHttpServer",
+        "title": "EAB MCP server: Restart local HTTP server"
+      },
+      {
+        "command": "eabMCP.registerWithCodex",
+        "title": "EAB MCP server: Register with Codex"
       }
     ],
-    "mcp": [
+    "mcpServerDefinitionProviders": [
       {
-        "command": "node",
-        "args": [
-          "${extensionFolder}/server/dist/index.js"
-        ],
-        "env": {
-          "EAB_MCP_SPEC": "${extensionFolder}/server/EAB_mcp_data.json"
-        }
+        "id": "eab-mcp-server",
+        "label": "Bridgetek EAB MCP Server"
       }
     ],
     "configuration": {
@@ -67,6 +70,21 @@
           "type": "string",
           "default": "",
           "description": "Optional path to an alternative EAB_mcp_data.json spec file."
+        },
+        "eabMCP.httpEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start a local Streamable HTTP MCP server when VS Code launches, so Codex and other MCP clients can connect at http://127.0.0.1:<eabMCP.httpPort>/mcp. No authentication is required on the loopback interface."
+        },
+        "eabMCP.httpPort": {
+          "type": "number",
+          "default": 8397,
+          "description": "Port used by the local Streamable HTTP MCP server (see eabMCP.httpEnabled)."
+        },
+        "eabMCP.autoRegisterCodex": {
+          "type": "boolean",
+          "default": true,
+          "description": "On activation, register the EAB MCP server with Codex two ways in parallel: run `codex mcp add eab --url http://127.0.0.1:<httpPort>/mcp` via the Codex CLI, and append the entry to Codex's config.toml (~/.codex/config.toml) using node:fs. Both are idempotent. Logs go to the 'EAB MCP Codex' output channel."
         }
       }
     }
@@ -78,7 +96,7 @@
     "smoke": "node scripts/smoke-server.mjs",
     "package": "vsce package --out public-vsix/",
     "publish": "vsce publish",
-    "install-local": "code --install-extension bridgetek-eab-mcp-server-extension-0.0.1.vsix"
+    "install-local": "code --install-extension bridgetek-eab-mcp-server-extension-0.0.6.vsix"
   },
   "devDependencies": {
     "@types/node": "^24.0.10",

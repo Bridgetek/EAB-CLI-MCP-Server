@@ -1,6 +1,6 @@
 {
   "name": "eab-mcp-server-bundle",
-  "version": "0.0.1",
+  "version": "0.0.6",
   "private": true,
   "type": "module",
   "description": "Self-contained bundle of the EAB MCP server (ESM). Not published to npm; embedded inside the VS Code extension."
