@@ -1,67 +1,578 @@
-# EAB MCP Server (Source)
+# Bridgetek Eve Asset Builder MCP Server
 
-A Node.js/TypeScript MCP server that wraps `eab_tools.exe` for AI-agent-safe execution.
+Bridgetek Eve Asset Builder MCP Server is a Model Context Protocol (MCP) server for Bridgetek Eve Asset Builder / EAB Tools. It exposes EAB CLI capabilities to MCP-compatible assistants through a local Node.js process.
 
-It loads command metadata from `EAB_mcp_data.json`, exposes **typed per-command tools**, a **natural-language assistant** (inspired by the BT820 MCP server).
+## What is Bridgetek Eve Asset Builder MCP Server?
 
-## Architecture
+It is a bridge between MCP clients and Bridgetek Eve Asset Builder command-line tooling.
 
+Instead of implementing one MCP tool manually for every CLI command, the server loads tool definitions from the project reference and publishes them automatically.
+
+This helps with:
+
+- discovering available EAB commands from AI assistants
+- running conversion/compression workflows
+- generating firmware-friendly artifacts
+- supporting both `bt82x` and legacy chip workflows from one MCP server
+
+## Distribution
+
+The same server is distributed in three ways — pick whichever fits your setup:
+
+| Distribution | Install | Readme |
+|---|---|---|
+| **Run from source** (this page) | Clone the repo, `npm run build` in `src/`, then `node src/dist/index.js` | `README.md` (you are here) |
+| **npm package** | `npm install @bridgetek/eab-mcp-server` | [public/npm/README.md](public/npm/README.md) |
+| **VS Code extension (VSIX)** | Install from the VS Code Marketplace | [public/vscode/README.md](public/vscode/README.md) |
+
+This page documents running the **Node.js MCP server directly from the source code**. For the packaged distributions (npm package, VS Code extension), see the two readmes linked above.
+
+## Core Features
+
+- **Typed per-command tools** — every EAB command is published as its own MCP tool (`eab_*`) with a JSON data from `EAB_mcp_data.json` (option names, types, enums, defaults, required flags)
+- **Natural-language assistant** (BT820-MCP style) — `ask_eab`, `suggest_eab_command`, `explain_eab_command` and `find_relevant_eab_tool` let agents discover the right command from a plain-English request
+- Support for both `82x` (BT82X) and `pre82x` (legacy) command families through a `chip_gen` selector
+- Input binding from structured arguments (snake_case) to CLI flags / positionals
+- **Mandatory confirmation flow** — every tool always returns a preview + `requestId`; the CLI is only invoked through `execute_eab_tool_call` with `confirm=true` after the user approves. `update_eab_tool_call` lets you add / remove / change options before running
+- **Spec-driven architecture** — server identity, skill names, tool names/descriptions/schemas, messages and output contracts all live in a single `EAB_mcp_data.json`. The engine (`src/script`) is generic: a brand-new MCP server is just a new spec file (+ its own catalog CSV), no source changes
+- Automatic path discovery / validation for `eab_tools.exe`
+
+## Quick Start
+
+### 1) Get source code and install prerequisites
+
+- Clone source from GitHub:
+
+```bash
+git clone github.com/BridgetekChip/EAB_MCP_Server.git
+cd EAB_MCP_Server
 ```
-EAB_mcp_data.json  ← single spec file: server, skills, tools, messages, outputs, catalog
-src/script/
-  spec.ts           ← loads/validates the spec + message formatter
-  catalog.ts        ← catalog commands (from spec), command groups, CLI arg builder
-  toolRegistry.ts   ← generates one typed MCP tool per command group (config-driven)
-  nl.ts             ← natural-language search / intent / explain / recommend
-  pathResolver.ts   ← CLI executable discovery + validation
-  messages.ts       ← activity log + pending-request persistence
-  types.ts
-  index.ts          ← generic engine: reads the spec and publishes tools
+
+- Install Bridgetek EAB from the official page: https://brtchip.com/eab/
+- Node.js 18+ recommended
+- An MCP client (VS Code, Cursor, Claude Code, Cline, Codex, etc.)
+
+### 2) Build source and verify server startup
+
+From `src/`:
+
+```bash
+npm install
+npm run build
 ```
 
-Run with a different spec to boot a different server: `node scripts/list-tools.mjs --spec <path>` or `EAB_MCP_SPEC=<path> node src/dist/index.js`.
+After build, you should have `dist/index.js`.
 
-## What it provides
+To test the server:
 
-- **Typed tools per command** — every EAB command gets its own MCP tool with a JSON schema derived from `catalog.commands` in `EAB_mcp_data.json` (option names, types, enums, defaults, required). Typed tools NEVER run the CLI directly: they return a preview + `requestId`, and execution always requires a final user confirmation.
-- **Mandatory confirmation flow** — prepare → (optional) `update_eab_tool_call` to add/remove/change options → `execute_eab_tool_call` with `confirm=true` to actually run `eab_tools.exe`.
-- **Natural language (like BT820 MCP)** — `ask_eab` answers task questions by scoring the catalog; `suggest_eab_command` maps a sentence to the right tool; `explain_eab_command` and `find_relevant_eab_tool` provide reference/recommendations.
-- **Generic tools** — `list_eab_catalog`, `prepare_eab_tool_call` (preview + confirmation request), `update_eab_tool_call` (edit options of a pending request), `execute_eab_tool_call` (run only after explicit confirmation).
-- **Path discovery/validation** for `eab_tools.exe` (`script/pathResolver.ts`).
-- **Message + pending-request persistence** (`script/messages.ts`).
+```bash
+npx @modelcontextprotocol/inspector node dist/index.js
+```
 
-## MCP tools
+### 3) Configure your local paths
 
-### Generic
+Make sure your setup points to:
 
-- `list_eab_catalog`
-- `prepare_eab_tool_call`
-- `update_eab_tool_call`
-- `execute_eab_tool_call`
+- the Node JS script under `dist/index.js`
 
-### Typed per-command (`eab_<command>`)
+You can set these values in your MCP client environment/settings.
 
-`eab_animation`, `eab_audio`, `eab_bin2c`, `eab_compress`, `eab_disassembler`, `eab_flash_gen`, `eab_flash_prog`, `eab_font`, `eab_font_encode`, `eab_font_info`, `eab_fwtouch`, `eab_img_cvt`, `eab_img_val`, `eab_jpeg_optimize`, `eab_raw_viewer`, `eab_video`
+### 4) Add the server to your MCP client
 
-Chip-specific commands expose a `chip_gen` selector (`82x` / `pre82x`); legacy "Both" commands (`compress`, `bin2c`, `font_info`) do not.
+Use the snippets in [MCP Client configuration](#mcp-client-configuration).
 
-### Natural language
+### 5) Try a quick prompt
 
-- `ask_eab` — natural-language question → matched commands with scores, required flags, examples
-- `explain_eab_command` — full reference for one command (options, defaults, example invocation)
-- `find_relevant_eab_tool` — recommend the best command for a task
-- `suggest_eab_command` — turn a sentence into a concrete command + recommended MCP tool
+- `List EAB available tools`
+- `Ask which tool converts an image for BT82X`
+- `Convert image.png to RGB565 with the eab_img_cvt tool`
+- `Explain the img_cvt command`
 
-## Run locally
+## Available Tools
 
-1. Install dependencies:
-   - `npm install`
-2. Build:
-   - `npm run build`
-3. Start server (stdio transport):
-   - `npm start`
+The full CLI reference lives in `EAB_mcp_data.json`. The MCP server exposes it through the following tools:
 
-## Notes
+### Generic tools
 
-- `eab_tools.exe` path can be provided directly, or auto-discovered from common Windows install locations.
-- Generated typed tools accept option keys in snake_case (`output_dir`) or exact flag form (`output-dir`); both are normalized internally.
+| Tool | Purpose |
+|---|---|
+| `list_eab_catalog` | List every command, target chip, and option loaded from the CSV |
+| `prepare_eab_tool_call` | Validate `EAB_TOOL_PATH`, build a raw CLI preview, and create a confirmation request |
+| `update_eab_tool_call` | Modify a pending request's options (add / change / remove) and re-preview before running |
+| `execute_eab_tool_call` | Final gate — run a prepared request only after the user approves (`confirm: true`) |
+
+### Typed per-command tools (`eab_<command>`)
+
+Each tool accepts structured options (snake_case keys), an optional `chip_gen` (`82x` / `pre82x`) and an optional `EAB_TOOL_PATH`. Typed tools **never run the CLI directly** — they return a preview + `requestId`, and execution always requires a final user confirmation.
+
+| Tool | Command | Chips |
+|---|---|---|
+| `eab_animation` | Convert a GIF to an EVE ASTC animation asset | 82x, pre82x |
+| `eab_audio` | Convert audio to an EVE-compatible format | 82x, pre82x |
+| `eab_bin2c` | Convert a binary file to a C array source | Both (no `chip_gen`) |
+| `eab_compress` | Compress/decompress assets (zlib / zopfli) | Both (no `chip_gen`) |
+| `eab_disassembler` | Disassemble an EVE display-list binary | 82x, pre82x |
+| `eab_flash_gen` | Pack assets into a single flash image | 82x, pre82x |
+| `eab_flash_prog` | Program / verify / read SPI flash over USB | 82x, pre82x |
+| `eab_font` | Convert a TTF/OTF font to an EVE font asset | 82x, pre82x |
+| `eab_font_encode` | Encode text using a generated font map (JSON) | 82x |
+| `eab_font_info` | Read metadata from an EVE font file | Both (no `chip_gen`) |
+| `eab_fwtouch` | Customize legacy touch firmware | pre82x |
+| `eab_img_cvt` | Convert an image to an EVE bitmap format | 82x, pre82x |
+| `eab_img_val` | Validate image compatibility | 82x, pre82x |
+| `eab_jpeg_optimize` | Re-encode a JPEG at a target quality | pre82x |
+| `eab_raw_viewer` | Visualize a raw pixel buffer (→ PNG) | 82x |
+| `eab_video` | Convert video to an EVE MJPEG stream | 82x, pre82x |
+
+### Natural-language tools
+
+| Tool | Purpose |
+|---|---|
+| `ask_eab` | Ask in plain English which EAB command to use; returns ranked matches with scores, required flags, examples, and a suggested next step |
+| `suggest_eab_command` | Turn a sentence into a concrete command + the MCP tool to call |
+| `explain_eab_command` | Full reference for one command: description, chip, every option, and an example invocation |
+| `find_relevant_eab_tool` | Recommend the best command(s) for a task, with a reason |
+
+## Usage Examples
+
+> All examples assume the server is registered in your MCP client. Typed tools always return a **preview + `requestId`** and **never run the CLI directly**. Execution requires an explicit final confirmation through `execute_eab_tool_call`.
+
+### Ask which tool to use (natural language)
+
+`ask_eab` with `query = "convert an image to RGB565"` returns `img_cvt` as the best match, together with its required flags and an example invocation.
+
+### Suggest a command from a sentence
+
+`suggest_eab_command` with `request = "Convert this PNG to ARGB8 for BT82X"` suggests the `eab_img_cvt` tool and shows the exact command to run.
+
+### Explain a command
+
+`explain_eab_command` with `command = "img_cvt"` returns the chip generation (`82x`), every option (flag, type, default, required), and the example invocation:
+
+```text
+eab_tools.exe 82x img_cvt --input <input> --output-dir <output-dir> --format <format>
+```
+
+### Convert an image (typed tool — mandatory confirmation flow)
+
+Step 1 — build the command and get a preview (`eab_img_cvt`):
+
+```text
+{
+  "EAB_TOOL_PATH": "C:\\Program Files\\EAB\\tools\\eab_tools.exe",
+  "input": "assets/logo.png",
+  "output_dir": "./out",
+  "format": "RGB565",
+  "chip_gen": "82x"
+}
+```
+
+This ALWAYS returns `status: "confirmation_required"` with a `requestId`, the full command preview, and a prompt asking the user whether the options are OK.
+
+Step 2 — adjust options if needed (`update_eab_tool_call`). For example, switch the format and add an output name:
+
+```text
+{
+  "requestId": "<requestId from step 1>",
+  "options": { "format": "ARGB8", "output_name": "logo" }
+}
+```
+
+Returns the updated preview (`--format ARGB8 --output-name logo`).
+
+Step 3 — run only after the user confirms (`execute_eab_tool_call`):
+
+```text
+{
+  "requestId": "<requestId from step 1>",
+  "confirm": true
+}
+```
+
+The CLI is never invoked unless this final step runs with `confirm: true`.
+
+### Compress assets
+
+`eab_compress` — a legacy "Both" command, so it has no `chip_gen`:
+
+```text
+{
+  "inputs": "image1.raw;image2.raw",
+  "output_dir": "./out",
+  "compress_lib": "zlib",
+  "compress_level": 6,
+  "validate": false,
+  "decompress": false
+}
+```
+
+### Convert binary data to a C array
+
+`eab_bin2c`:
+
+```text
+{
+  "input_file": "assets/logo.raw",
+  "output_dir": "./generated",
+  "notation": "hexa",
+  "type": "byte",
+  "endian": "little"
+}
+```
+
+### Flash with explicit confirmation
+
+High-risk tools such as `eab_flash_prog` are always gated: build a preview with `eab_flash_prog`, adjust options with `update_eab_tool_call` if needed, and run with `execute_eab_tool_call` after the user approves:
+
+```text
+{
+  "chip_gen": "82x",
+  "module": "FT4222",
+  "update": "./out/flash.bin"
+}
+```
+
+Then `execute_eab_tool_call` with `confirm: true` after the user approves the preview.
+
+### Switch chip families
+
+For commands that support both generations, use `chip_gen`:
+
+```text
+{
+  "chip_gen": "pre82x",
+  "input": "./assets/splash.png",
+  "output_dir": "./out",
+  "format": "L4"
+}
+```
+
+## Spec-driven server (`EAB_mcp_data.json`)
+
+Everything that defines this MCP server lives in one file at the repository root:
+
+| Section | Contents |
+|---|---|
+| `server` | Server name, version, description |
+| `skills` | Capability / skill names |
+| `tools` | Generic + natural-language tool definitions (name, description, input schema, handler) |
+| `typedTools` | How per-command typed tools are generated (prefix, chip/path params, confirmation note) |
+| `messages` | All user-facing / status strings (with `{placeholders}`) |
+| `outputs` | Status vocabulary and per-status response fields |
+| `catalog.commands` | The command catalog embedded inline — the single source of truth |
+
+The source code is a **generic engine** — it contains no tool names, descriptions or message strings. It reads the spec (including the embedded catalog) and publishes the tools automatically.
+
+### Create a new MCP server with just a JSON file
+
+1. Copy `EAB_mcp_data.json`.
+2. Change `server.name`, `messages`, `tools` (names/descriptions), and replace `catalog.commands` with your own command catalog.
+
+## MCP Client configuration
+
+The server runs as a local stdio MCP server.
+
+### Universal config
+
+```text
+{
+  "mcpServers": {
+    "eab_tools": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["dist/index.js"],
+      "cwd": "<ABSOLUTE_PATH_TO_REPO>/src",
+    }
+  }
+}
+```
+
+If your client does not support `cwd`, replace `args` with an absolute path:
+
+```text
+"args": ["<ABSOLUTE_PATH_TO_REPO>/src/dist/index.js"]
+```
+
+### Supported clients (full list)
+
+<details>
+  <summary><strong>Amp</strong></summary>
+
+Use Amp MCP settings and paste the universal config above.
+
+Quick CLI option:
+
+```bash
+amp mcp add eab_tools -- node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+</details>
+
+<details>
+  <summary><strong>Antigravity</strong></summary>
+
+In Antigravity MCP server settings, add a custom local MCP server using the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Claude Code</strong></summary>
+
+Add the server with Claude CLI:
+
+```bash
+claude mcp add eab_tools --scope user node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+Set your executable path and tool-reference path in environment/client settings.
+
+</details>
+
+<details>
+  <summary><strong>Cline</strong></summary>
+
+In Cline MCP settings, use the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Codex</strong></summary>
+
+Use Codex MCP settings with the universal config, or install via CLI:
+
+```bash
+codex mcp add eab_tools -- node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+</details>
+
+<details>
+  <summary><strong>Command Code</strong></summary>
+
+Add a local MCP server in Command Code using the universal config.
+
+CLI option:
+
+```bash
+cmd mcp add eab_tools --scope user node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+</details>
+
+<details>
+  <summary><strong>Copilot CLI</strong></summary>
+
+In Copilot CLI, run `/mcp add` and configure:
+
+- Server name: `eab_tools`
+- Server type: Local
+- Command: `node dist/index.js`
+- CWD: `<ABSOLUTE_PATH_TO_REPO>/src`
+
+</details>
+
+<details>
+  <summary><strong>Copilot / VS Code</strong></summary>
+
+Use VS Code MCP server settings and apply the universal config and CTRL + Shift + P to apply changes.
+
+By CLI (optional):
+
+```bash
+code --add-mcp "{\"name\":\"eab_tools\",\"command\":\"node\",\"args\":[\"dist/index.js\"],\"cwd\":\"PATH-TO/EAB-CLI-MCP-Server/src\",\"env\":{}}"
+```
+
+Or by JSON:
+
+CTRL + Shift + X, search for "Ctrl+Shift+P → MCP: Open User Configuration", it will display a mcp.json file, paste this content to mcp.json:
+```
+{
+	"servers": {
+		"eab_tools": {
+			"command": "node",
+			"args": [
+				"dist/index.js"
+			],
+			"cwd": "PATH-TO/EAB-CLI-MCP-Server/src"
+		}
+	},
+	"inputs": []
+}
+```
+
+
+</details>
+
+<details>
+  <summary><strong>Cursor</strong></summary>
+
+In Cursor settings, add a new MCP server and paste the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Factory CLI</strong></summary>
+
+Use Factory CLI MCP command:
+
+```bash
+droid mcp add eab_tools "node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js"
+```
+
+</details>
+
+<details>
+  <summary><strong>Gemini CLI</strong></summary>
+
+Project scope:
+
+```bash
+gemini mcp add eab_tools node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+User scope:
+
+```bash
+gemini mcp add -s user eab_tools node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+</details>
+
+<details>
+  <summary><strong>Gemini Code Assist</strong></summary>
+
+Use Gemini Code Assist MCP settings and paste the universal config.
+
+</details>
+
+<details>
+  <summary><strong>JetBrains AI Assistant & Junie</strong></summary>
+
+In JetBrains settings (`AI Assistant` or `Junie` MCP settings), add a local MCP server using the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Kiro</strong></summary>
+
+Open Kiro MCP configuration and apply the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Katalon Studio</strong></summary>
+
+Katalon StudioAssist can consume this server through an MCP proxy. Run your stdio server behind a streamable HTTP proxy if required, then connect StudioAssist to that endpoint.
+
+</details>
+
+<details>
+  <summary><strong>Mistral Vibe</strong></summary>
+
+Example `~/.vibe/config.toml`:
+
+```toml
+[[mcp_servers]]
+name = "eab_tools"
+transport = "stdio"
+command = "node"
+args = ["dist/index.js"]
+cwd = "<ABSOLUTE_PATH_TO_REPO>/src"
+```
+
+</details>
+
+<details>
+  <summary><strong>OpenCode</strong></summary>
+
+Example OpenCode config:
+
+```text
+{
+  "mcp": {
+    "eab_tools": {
+      "type": "local",
+      "command": "node",
+      "args": ["dist/index.js"],
+      "cwd": "<ABSOLUTE_PATH_TO_REPO>/src",
+    }
+  }
+}
+```
+
+</details>
+
+<details>
+  <summary><strong>Qoder</strong></summary>
+
+In Qoder settings, add an MCP server and use the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Qoder CLI</strong></summary>
+
+Project scope:
+
+```bash
+qodercli mcp add eab_tools -- node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+User scope:
+
+```bash
+qodercli mcp add -s user eab_tools -- node <ABSOLUTE_PATH_TO_REPO>/src/dist/index.js
+```
+
+</details>
+
+<details>
+  <summary><strong>Visual Studio</strong></summary>
+
+In Visual Studio MCP settings, add a local MCP server using the same command.
+
+</details>
+
+<details>
+  <summary><strong>Warp</strong></summary>
+
+In Warp settings (`AI` → `Manage MCP Servers`), add `eab_tools` with the universal config.
+
+</details>
+
+<details>
+  <summary><strong>Windsurf</strong></summary>
+
+In Windsurf MCP configuration, use the universal config.
+
+</details>
+
+### Generic MCP config variants
+
+Some clients use a top-level `servers` key instead of `mcpServers`. Reuse the same `node` command, args.
+
+## Testing
+
+A self-contained E2E test suite (`scripts/run-e2e-tests.mjs`) spawns the built server, performs the MCP handshake, and asserts the tool registry, natural-language ranking, typed-tool schemas, and the two-step execution flow. It writes the results to `test.md`.
+
+```bash
+npm --prefix src run build
+node scripts/run-e2e-tests.mjs
+```
+
+See `test.md` for the latest recorded results.
+
+## Contributing
+
+Contributions are welcome. A good pull request usually includes one or more of the following:
+
+- improved tool definitions in the reference files
+- better parsing, validation, or execution behavior in `src/script/`
+
+Before contributing, please read `CONTRIBUTING.md`.
+
+## License
+
+This repository does not currently include a `LICENSE` file.
+
+If you plan to publish or redistribute the project, add an explicit license file first so consumers know the terms of use.
