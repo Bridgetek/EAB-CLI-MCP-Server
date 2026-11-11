@@ -4,7 +4,7 @@
 
 This extension provides a Model Context Protocol (MCP) server that lets AI agents drive **Bridgetek EAB Tools** (`eab_tools.exe`) to convert, validate, compress, inspect and program EVE assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).
 
-It is built on the spec-driven engine from `EAB-CLI-MCP-Server`: a single `server/EAB_mcp_data.json` defines the server identity, the full command catalog, and every MCP tool.
+It is built on the spec-driven engine from `EAB-CLI-MCP-Server`: the `server/EAB_mcp_data*.json` specs define the server identity, the full command catalog, and every MCP tool — one spec per supported EAB version (EAB <= 4.5 and EAB 4.6+).
 
 ## Features
 
@@ -22,7 +22,7 @@ It is built on the spec-driven engine from `EAB-CLI-MCP-Server`: a single `serve
 
 ## Getting started
 
-1. Install this extension from the Marketplace (or `code --install-extension bridgetek-eab-mcp-server-extension-0.0.6.vsix` for a local build).
+1. Install this extension from the Marketplace (or `code --install-extension bridgetek-eab-mcp-server-extension-0.0.14.vsix` for a local build).
 2. Reload / enable the MCP server in your MCP client (VS Code Copilot, Cursor, Claude Code, Cline, …). With VS Code, the server is registered via `contributes.mcp` automatically; you may need to confirm/trust it the first time.
 3. Ask your agent questions like:
    - *"List the available EAB tools."*
@@ -35,7 +35,7 @@ It is built on the spec-driven engine from `EAB-CLI-MCP-Server`: a single `serve
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
 | `eabMCP.eabToolPath` | string | `""` | Absolute path to `eab_tools.exe`. When empty, the server auto-discovers it. |
-| `eabMCP.specPath` | string | `""` | Optional path to an alternative `EAB_mcp_data.json` spec. |
+| `eabMCP.specPath` | string | `""` | Optional path to an alternative `EAB_mcp_data*.json` spec. Empty = auto-select from the installed `eab_tools.exe`. |
 | `eabMCP.httpEnabled` | boolean | `true` | Start a local **Streamable HTTP MCP server** when VS Code launches, at `http://127.0.0.1:<httpPort>/mcp`, so Codex / other MCP clients can connect without auth on the loopback interface. |
 | `eabMCP.httpPort` | number | `8397` | Port used by the local Streamable HTTP MCP server. |
 | `eabMCP.autoRegisterCodex` | boolean | `true` | On activation, automatically append the EAB MCP entry to Codex's `~/.codex/config.toml` using `node:fs` (idempotent) — no Codex CLI required. |
@@ -136,9 +136,9 @@ This prevents an agent from silently running destructive flash operations (erase
 # From public/vscode
 npm install
 npm run compile          # build extension.ts -> out/
-npm run bundle:server    # bundle MCP server -> server/dist/index.js + server/EAB_mcp_data.json
-npm run package          # produce bridgetek-eab-mcp-server-extension-0.0.6.vsix under public-vsix/
-code --install-extension public-vsix/bridgetek-eab-mcp-server-extension-0.0.6.vsix --force #install the package to vscode
+npm run bundle:server    # bundle MCP server -> server/dist/index.js + server/EAB_mcp_data*.json
+npm run package          # produce bridgetek-eab-mcp-server-extension-0.0.14.vsix under public-vsix/
+code --install-extension public-vsix/bridgetek-eab-mcp-server-extension-0.0.14.vsix --force #install the package to vscode
 ```
 
 ## License

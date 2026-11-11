@@ -60,16 +60,30 @@ function toRow(cells: string[]): RawCsvRow | null {
   };
 }
 
+/**
+ * Chip tokens that may prefix a command on the CLI. EAB <= 4.5 uses the group
+ * tokens 82x / pre82x; EAB 4.6 uses per-generation tokens. Kept as a list so a
+ * new spec can add tokens without touching the parser.
+ */
+const CHIP_TOKENS = ['82x', 'pre82x', 'bt82x', 'bt81x', 'bt88x', 'ft81x', 'ft80x'];
+
+const CHIP_TOKEN_RE = new RegExp(`^(${CHIP_TOKENS.join('|')})$`, 'i');
+
+export function isChipToken(value: string): boolean {
+  return CHIP_TOKEN_RE.test(value.trim());
+}
+
 export function extractChipGen(command: string): ChipGen | undefined {
-  const match = command.replace(/\s+/g, ' ').trim().match(/eab_tools\.exe\s+(82x|pre82x)\s+\S+/i);
-  return match?.[1]?.toLowerCase() as ChipGen | undefined;
+  const match = command.replace(/\s+/g, ' ').trim().match(/eab_tools\.exe\s+(\S+)\s+\S+/i);
+  const token = match?.[1]?.toLowerCase();
+  return token && isChipToken(token) ? token : undefined;
 }
 
 function extractCommandName(command: string): string {
   const normalized = command.replace(/\s+/g, ' ').trim();
-  const withChip = normalized.match(/eab_tools\.exe\s+(?:82x|pre82x)\s+(\S+)/i);
-  if (withChip?.[1]) {
-    return withChip[1].trim();
+  const withChip = normalized.match(/eab_tools\.exe\s+(\S+)\s+(\S+)/i);
+  if (withChip?.[1] && isChipToken(withChip[1])) {
+    return withChip[2].trim();
   }
 
   const simple = normalized.match(/eab_tools\.exe\s+(\S+)/i);
@@ -155,24 +169,50 @@ export function summarizeCatalog(entries: CatalogEntry[]): string {
   return `${entries.length} catalog entries across ${groups.size} command groups.`;
 }
 
-export function findCatalogEntry(entries: CatalogEntry[], commandName: string, targetChip?: string): CatalogEntry | undefined {
+export function findCatalogEntry(
+  entries: CatalogEntry[],
+  commandName: string,
+  targetChip?: string,
+  chipTokens?: Record<string, string[]>,
+): CatalogEntry | undefined {
   let name = commandName.trim().toLowerCase();
   let chip = targetChip?.trim().toLowerCase();
 
-  // Accept "82x img_cvt" / "pre82x font" style names and normalize them.
-  const chipPrefix = name.match(/^(82x|pre82x)\s+(.+)$/);
-  if (chipPrefix) {
+  // Accept "82x img_cvt" / "bt82x img_cvt" style names and normalize them.
+  const chipPrefix = name.match(/^(\S+)\s+(.+)$/);
+  if (chipPrefix && isChipToken(chipPrefix[1])) {
     name = chipPrefix[2];
     if (!chip) {
-      chip = chipPrefix[1] === '82x' ? 'bt82x' : 'pre-bt82x';
+      chip = chipPrefix[1];
     }
   }
 
-  return entries.find((entry) => {
-    const commandMatches = entry.commandName.toLowerCase() === name || entry.toolName.toLowerCase() === name;
-    const chipMatches = !chip || entry.targetChip.toLowerCase() === chip;
-    return commandMatches && chipMatches;
-  });
+  const byName = entries.filter(
+    (entry) => entry.commandName.toLowerCase() === name || entry.toolName.toLowerCase() === name,
+  );
+  if (!chip) {
+    return byName[0];
+  }
+
+  // Prefer an exact chip-token match (works for both 82x/pre82x and bt82x/bt81x).
+  const exact = byName.find((entry) => entry.chipGen?.toLowerCase() === chip);
+  if (exact) {
+    return exact;
+  }
+
+  // Then a token that belongs to a chip family (e.g. ft80x -> bt81x family).
+  if (chipTokens) {
+    for (const [chipGen, tokens] of Object.entries(chipTokens)) {
+      if (tokens.some((token) => token.toLowerCase() === chip)) {
+        const family = byName.find((entry) => entry.chipGen?.toLowerCase() === chipGen.toLowerCase());
+        if (family) {
+          return family;
+        }
+      }
+    }
+  }
+
+  return byName.find((entry) => entry.targetChip.toLowerCase() === chip) ?? byName[0];
 }
 
 /** True when the CSV row represents a positional argument (short_flag == "(arg)"). */
@@ -236,22 +276,29 @@ export function buildCliArgs(entry: CatalogEntry, params: Record<string, unknown
     }
 
     const flagToken = argument.longFlag ? `--${longName}` : argument.shortFlag;
+    if (Array.isArray(value)) {
+      // Multi-value options (e.g. --map-nand <bad> <good>, path (multiple)).
+      cliArgs.push(flagToken, ...value.map(String));
+      continue;
+    }
     cliArgs.push(flagToken, String(value));
   }
 
   return { cliArgs, missingRequired };
 }
 
-/** Build a full argv (including chip generation + command name) for spawning. */
-export function buildCommandArgv(entry: CatalogEntry, cliArgs: string[]): string[] {
-  return [...(entry.chipGen ? [entry.chipGen] : []), entry.commandName, ...cliArgs];
+/** Build a full argv (including chip token + command name) for spawning. */
+export function buildCommandArgv(entry: CatalogEntry, cliArgs: string[], chipToken?: string): string[] {
+  const chip = chipToken ?? entry.chipGen;
+  return [...(chip ? [chip] : []), entry.commandName, ...cliArgs];
 }
 
 /** Render an example invocation with placeholders for required flags. */
-export function buildExampleInvocation(entry: CatalogEntry): string {
+export function buildExampleInvocation(entry: CatalogEntry, chipToken?: string): string {
   const parts: string[] = ['eab_tools.exe'];
-  if (entry.chipGen) {
-    parts.push(entry.chipGen);
+  const chip = chipToken ?? entry.chipGen;
+  if (chip) {
+    parts.push(chip);
   }
   parts.push(entry.commandName);
 

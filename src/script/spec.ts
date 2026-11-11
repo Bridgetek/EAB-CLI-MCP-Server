@@ -22,7 +22,7 @@ export interface SpecCatalogCommand {
   descriptionShort: string;
   command: string;
   commandName: string;
-  chipGen?: '82x' | 'pre82x' | null;
+  chipGen?: string | null;
   arguments: SpecCatalogArgument[];
 }
 

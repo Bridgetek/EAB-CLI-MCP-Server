@@ -62,10 +62,24 @@ function entrySummary(entry: CatalogEntry): string {
   return `${entry.toolName} (${entry.targetChip})${entry.descriptionShort ? `: ${entry.descriptionShort}` : ''}`;
 }
 
+/** Chip tokens accepted for a catalog chipGen (command family). */
+function tokensForChipGen(chipGen: string, config: TypedToolsConfig): string[] {
+  return config.chipTokens?.[chipGen] ?? [chipGen];
+}
+
+/** Human-readable chip note for a command group, derived from its chip families. */
+function chipNoteFor(chipGens: string[], config: TypedToolsConfig): string {
+  if (chipGens.length === 0) {
+    return 'Available for all chips.';
+  }
+  const tokens = chipGens.flatMap((chipGen) => tokensForChipGen(chipGen, config));
+  return `Chip tokens: ${tokens.join(', ')}.`;
+}
+
 /**
  * Build one typed MCP tool per EAB command group (e.g. eab_img_cvt, eab_font,
  * eab_audio, eab_video, eab_flash_gen, ...). Chip-specific commands expose a
- * chip selector; the "Both" commands (compress, bin2c, font_info) do not.
+ * chip selector; commands shared by every chip (compress, bin2c, font_info) do not.
  *
  * Names, selector param names and the description note come from the spec's
  * typedTools configuration, so the same engine can generate tools for any
@@ -82,9 +96,10 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[], config: TypedTo
   const definitions: ToolDefinition[] = [];
 
   for (const [commandName, entries] of groups) {
-    const has82x = entries.some((entry) => entry.targetChip === 'BT82X');
-    const hasPre82x = entries.some((entry) => entry.targetChip === 'Pre-BT82X');
-    const representative = entries.find((entry) => entry.targetChip === 'BT82X') ?? entries[0];
+    const chipGens = Array.from(
+      new Set(entries.map((entry) => entry.chipGen).filter((chipGen): chipGen is string => Boolean(chipGen))),
+    );
+    const representative = entries.find((entry) => entry.chipGen !== undefined) ?? entries[0];
 
     const properties: Record<string, unknown> = {};
     const required: string[] = [];
@@ -110,6 +125,12 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[], config: TypedTo
       if (enumValues && enumValues.length > 0) {
         property.enum = enumValues;
       }
+      if (argument.type.trim().toLowerCase() === 'int int' || /multiple/i.test(argument.type)) {
+        // Multi-value option: accept an array of values.
+        property.type = 'array';
+        property.items = { type: jsonType === 'integer' ? 'integer' : 'string' };
+        delete property.enum;
+      }
       properties[key] = property;
 
       if (argument.required && !isPositionalArgument(argument)) {
@@ -117,28 +138,15 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[], config: TypedTo
       }
     }
 
-    // Only commands that carry a chip-generation prefix in the CSV (e.g. "82x img_cvt")
-    // expose a chip selector. Legacy "Both" commands (compress, bin2c, font_info) do not.
-    if (representative.chipGen !== undefined) {
-      if (has82x && hasPre82x) {
-        properties[config.chipParam] = {
-          type: 'string',
-          enum: ['82x', 'pre82x'],
-          description: 'Target chip generation. Use "82x" for BT82X or "pre82x" for BT81X/BT88X/FT8XX.',
-        };
-      } else if (has82x) {
-        properties[config.chipParam] = {
-          type: 'string',
-          enum: ['82x'],
-          description: 'Target chip generation (BT82X only).',
-        };
-      } else {
-        properties[config.chipParam] = {
-          type: 'string',
-          enum: ['pre82x'],
-          description: 'Target chip generation (Pre-BT82X only).',
-        };
-      }
+    // Only commands that carry a chip token in the CSV (e.g. "82x img_cvt" or
+    // "bt82x img_cvt") expose a chip selector. Shared commands do not.
+    if (chipGens.length > 0) {
+      const tokens = chipGens.flatMap((chipGen) => tokensForChipGen(chipGen, config));
+      properties[config.chipParam] = {
+        type: 'string',
+        enum: tokens,
+        description: `Target chip token. One of: ${tokens.join(', ')}.`,
+      };
     }
 
     properties[config.pathParam] = {
@@ -146,12 +154,12 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[], config: TypedTo
       description: 'Optional absolute path to the CLI executable. When omitted the server auto-discovers it.',
     };
 
-    const chipNote = has82x && hasPre82x ? 'Available for both BT82X and Pre-BT82X.' : has82x ? 'BT82X only.' : 'Pre-BT82X only.';
     definitions.push({
       name: `${config.prefix}${commandName}`,
       handler: config.handler,
       description:
-        `${entrySummary(representative)}. ${chipNote} Provide the typed options; the server builds the exact CLI invocation. ` + config.descriptionNote,
+        `${entrySummary(representative)}. ${chipNoteFor(chipGens, config)} Provide the typed options; the server builds the exact CLI invocation. ` +
+        config.descriptionNote,
       inputSchema: {
         type: 'object',
         properties,
@@ -165,25 +173,44 @@ export function buildEabToolDefinitions(catalog: CatalogEntry[], config: TypedTo
 }
 
 /**
- * Pick the catalog entry for a command group, honoring an optional chip_gen.
- * Defaults to the BT82X variant when present.
+ * Pick the catalog entry for a command group, honoring an optional chip token.
+ * Defaults to the first chip-specific variant when present.
  */
 export function selectEntryForCommand(
   groups: Map<string, CatalogEntry[]>,
   commandName: string,
-  chipGen?: string,
+  chipToken?: string,
+  config?: TypedToolsConfig,
 ): CatalogEntry | undefined {
   const group = groups.get(commandName.trim().toLowerCase());
   if (!group) {
     return undefined;
   }
 
-  const normalized = chipGen?.trim().toLowerCase();
-  if (normalized === 'pre82x' || normalized === 'pre-bt82x') {
-    return group.find((entry) => entry.targetChip === 'Pre-BT82X') ?? group[0];
+  const normalized = chipToken?.trim().toLowerCase();
+  if (normalized) {
+    // Exact chip-token match first (82x / pre82x / bt82x / bt81x / ...).
+    const exact = group.find((entry) => entry.chipGen?.toLowerCase() === normalized);
+    if (exact) {
+      return exact;
+    }
+    // Then a token that belongs to a chip family (e.g. ft80x -> bt81x family).
+    if (config?.chipTokens) {
+      for (const [chipGen, tokens] of Object.entries(config.chipTokens)) {
+        if (tokens.some((token) => token.toLowerCase() === normalized)) {
+          const family = group.find((entry) => entry.chipGen?.toLowerCase() === chipGen.toLowerCase());
+          if (family) {
+            return family;
+          }
+        }
+      }
+    }
+    // Finally a target-chip name match (BT82X / Pre-BT82X).
+    const byTarget = group.find((entry) => entry.targetChip.toLowerCase() === normalized);
+    if (byTarget) {
+      return byTarget;
+    }
   }
-  if (normalized === '82x' || normalized === 'bt82x') {
-    return group.find((entry) => entry.targetChip === 'BT82X') ?? group[0];
-  }
-  return group.find((entry) => entry.targetChip === 'BT82X') ?? group[0];
+
+  return group.find((entry) => entry.chipGen !== undefined) ?? group[0];
 }

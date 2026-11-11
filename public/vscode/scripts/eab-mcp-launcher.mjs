@@ -65,8 +65,9 @@ function main() {
     process.exit(1);
   }
 
-  const spec =
-    process.env.EAB_MCP_SPEC?.trim() || join(dirname(bundle), 'EAB_mcp_data.json');
+  // Only pin EAB_MCP_SPEC when the user set it explicitly. Otherwise the server
+  // auto-selects the spec matching the installed eab_tools.exe flavour.
+  const spec = process.env.EAB_MCP_SPEC?.trim() || '(auto-selected from the eab_tools.exe flavour)';
 
   if (process.argv.includes('--print-paths')) {
     console.log(`bundle = ${bundle}`);
@@ -76,7 +77,10 @@ function main() {
     return;
   }
 
-  const env = { ...process.env, EAB_MCP_SPEC: spec };
+  const env = { ...process.env };
+  if (process.env.EAB_MCP_SPEC?.trim()) {
+    env.EAB_MCP_SPEC = process.env.EAB_MCP_SPEC.trim();
+  }
   const child = spawn(process.execPath, [bundle], {
     env,
     stdio: 'inherit',

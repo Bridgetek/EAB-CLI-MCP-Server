@@ -37,4 +37,5 @@ README.dev.md
 !server/**
 !server/dist/**
 !server/EAB_mcp_data.json
+!server/EAB_mcp_data_for_EAB4.6.0.json
 

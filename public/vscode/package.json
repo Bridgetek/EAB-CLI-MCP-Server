@@ -2,7 +2,7 @@
   "name": "bridgetek-eab-mcp-server-extension",
   "displayName": "Bridgetek EAB MCP Server Extension",
   "description": "Bridgetek Eve Asset Builder MCP server for AI agents. Exposes typed per-command tools, a natural-language assistant, and a mandatory confirmation flow before executing eab_tools.exe.",
-  "version": "0.0.6",
+  "version": "0.0.14",
   "publisher": "Bridgetek",
   "license": "MIT",
   "engines": {
@@ -69,7 +69,7 @@
         "eabMCP.specPath": {
           "type": "string",
           "default": "",
-          "description": "Optional path to an alternative EAB_mcp_data.json spec file."
+          "description": "Optional path to an alternative EAB_mcp_data*.json spec file. Leave empty to auto-select the spec matching the installed eab_tools.exe (EAB <= 4.5 -> EAB_mcp_data.json, EAB 4.6+ -> EAB_mcp_data_for_EAB4.6.0.json)."
         },
         "eabMCP.httpEnabled": {
           "type": "boolean",
@@ -96,7 +96,7 @@
     "smoke": "node scripts/smoke-server.mjs",
     "package": "vsce package --out public-vsix/",
     "publish": "vsce publish",
-    "install-local": "code --install-extension bridgetek-eab-mcp-server-extension-0.0.6.vsix"
+    "install-local": "code --install-extension bridgetek-eab-mcp-server-extension-0.0.14.vsix"
   },
   "devDependencies": {
     "@types/node": "^24.0.10",

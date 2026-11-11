@@ -2,6 +2,16 @@
 
 All notable changes to the **EAB MCP Server** VS Code extension.
 
+## [0.0.14] - 2026-11-11
+
+### Added
+- **EAB 4.6+ support** — the extension now ships two specs (`server/EAB_mcp_data.json` for EAB ≤ 4.5 and `server/EAB_mcp_data_for_EAB4.6.0.json` for EAB 4.6+) and auto-selects the one matching the installed `eab_tools.exe` (chip-generation CLI: `bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`).
+- `eabMCP.specPath` accepts any `EAB_mcp_data*.json`; leave it empty to auto-select.
+
+### Changed
+- Spec resolution order: `EAB_MCP_SPEC` / `--spec` → detected CLI flavour → legacy spec.
+- Tool responses include a `cliVersionWarning` when the loaded spec and the CLI disagree.
+
 ## [0.0.1] - 2026-08-06
 
 ### Added

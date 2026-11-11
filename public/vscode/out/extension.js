@@ -144,15 +144,15 @@ async function discoverEabToolPaths() {
 }
 /** Build the environment object passed to the spawned MCP server process. */
 function buildEnv(context) {
-    const serverDir = vscode.Uri.joinPath(context.extensionUri, 'server');
-    const specPath = vscode.Uri.joinPath(serverDir, 'EAB_mcp_data.json');
     const config = vscode.workspace.getConfiguration('eabMCP');
     const configuredPath = config.get('eabToolPath', '').trim();
-    const env = { EAB_MCP_SPEC: specPath.fsPath };
+    const env = {};
     if (configuredPath) {
         env.EAB_TOOLS_PATH = configuredPath;
     }
-    // Optional override of the spec file from settings.
+    // Only pin EAB_MCP_SPEC when the user explicitly chose a spec. Otherwise the
+    // server auto-selects the spec matching the installed eab_tools.exe flavour
+    // (EAB <= 4.5 -> EAB_mcp_data.json, EAB 4.6+ -> EAB_mcp_data_for_EAB4.6.0.json).
     const customSpec = config.get('specPath', '').trim();
     if (customSpec) {
         env.EAB_MCP_SPEC = customSpec;
@@ -663,7 +663,7 @@ async function activate(context) {
         const msg = [
             `EAB MCP Server extension`,
             `Entry point : ${entryPoint.fsPath}`,
-            `Spec file   : ${vscode.Uri.joinPath(serverDir, 'EAB_mcp_data.json').fsPath}`,
+            `Spec file   : ${env.EAB_MCP_SPEC ?? '(auto-selected from the eab_tools.exe flavour)'}`,
             `EAB_TOOLS_PATH: ${env.EAB_TOOLS_PATH ?? '(auto-discovered at runtime)'}`,
             `HTTP bridge : http://127.0.0.1:${vscode.workspace.getConfiguration('eabMCP').get('httpPort', 8397)}/mcp (for Codex)`,
             `Registration: mcpServerDefinitionProviders + lm.registerMcpServerDefinitionProvider`,

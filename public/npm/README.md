@@ -33,15 +33,17 @@ This is one of three distributions of the same server — also available as a **
 
 **Requirements:** Node.js 18+ and Bridgetek EAB installed (https://brtchip.com/eab/). The server auto-discovers `eab_tools.exe` under `C:\Users\Public\Documents\EVE Asset Builder\<version>\tools\eab_tools.exe`; set `EAB_TOOLS_PATH` to override.
 
+**EAB version support:** the package ships two specs and picks the one matching your installed CLI — `EAB_mcp_data_for_EAB4.6.0.json` for EAB 4.6+ (chip tokens `bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`) and `EAB_mcp_data.json` for EAB ≤ 4.5 (chip groups `82x` / `pre82x`). Override with `EAB_MCP_SPEC` or `--spec`.
+
 ## Usage Examples
 
 > Typed `eab_*` tools **never run the CLI directly** — they return a preview + `requestId`. Execution requires an explicit final confirmation via `execute_eab_tool_call` with `confirm: true`.
 
 - **Find the right command** — call `eab` (or `ask_eab`) with `query = "convert an image to RGB565"`; it returns `img_cvt` as the best match, with required flags and an example invocation.
-- **Convert an image** — call `eab_img_cvt` with `{ "input": "assets/logo.png", "output_dir": "./out", "format": "RGB565", "chip_gen": "82x" }` → get a `requestId`; adjust options with `update_eab_tool_call` if needed; then `execute_eab_tool_call` with `{ "requestId": "...", "confirm": true }`.
+- **Convert an image** — call `eab_img_cvt` with `{ "input": "assets/logo.png", "output_dir": "./out", "format": "RGB565", "chip_gen": "bt82x" }` → get a `requestId`; adjust options with `update_eab_tool_call` if needed; then `execute_eab_tool_call` with `{ "requestId": "...", "confirm": true }`.
 - **Build a font** — `eab_font` with the TTF/OTF path and an output folder.
 - **Program SPI flash** — `eab_flash_gen` / `eab_flash_prog` (always gated behind confirmation — never auto-run).
-- **Compress assets** — `eab_compress` (zlib / zopfli) — a legacy "Both" command with no `chip_gen`.
+- **Compress assets** — `eab_compress` (zlib / zopfli) — a shared command with no `chip_gen`.
 - **Explain a command** — `explain_eab_command` with `command = "img_cvt"` returns the chip, every option and an example invocation.
 
 ## MCP Client configuration (full list)

@@ -6,8 +6,9 @@
  *     src/dist/index.js as a fallback) into a single self-contained
  *     `dist/index.js` — this pulls in `@modelcontextprotocol/sdk`, so the
  *     published package has NO runtime dependencies.
- *  2. Copy the spec file (EAB_mcp_data.json) into the package root, next to
- *     dist/. The server locates it by walking up from the bundle directory.
+ *  2. Copy the spec files (EAB_mcp_data*.json) into the package root, next to
+ *     dist/. The server locates them by walking up from the bundle directory and
+ *     picks the one matching the installed eab_tools.exe flavour.
  *
  * The package's bin (`@bridgetek/eab-mcp-server`) points at dist/index.js, and the esbuild
  * banner prepends a `#!/usr/bin/env node` shebang so `npx @bridgetek/eab-mcp-server` works
@@ -15,7 +16,7 @@
  */
 
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,8 +31,13 @@ const srcDistEntry = resolve(repoRoot, 'src', 'dist', 'index.js');
 
 const outDir = join(pkgRoot, 'dist');
 const outFile = join(outDir, 'index.js');
-const specSource = resolve(repoRoot, 'EAB_mcp_data.json');
-const specOut = join(pkgRoot, 'EAB_mcp_data.json');
+
+/** Every spec file in the repo root — one per supported EAB version. */
+function specSources() {
+  return readdirSync(repoRoot)
+    .filter((name) => /^EAB_mcp_data.*\.json$/i.test(name))
+    .map((name) => ({ source: resolve(repoRoot, name), out: join(pkgRoot, name) }));
+}
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
@@ -57,22 +63,26 @@ async function main() {
     logLevel: 'info',
   });
 
-  // Copy the spec file.
-  if (existsSync(specSource)) {
-    cpSync(specSource, specOut);
-    console.log(`[bundle] Copied spec: ${specOut}`);
-  } else {
-    throw new Error(`Missing spec source: ${specSource}`);
+  // Copy every spec file (one per supported EAB version).
+  const specs = specSources();
+  if (specs.length === 0) {
+    throw new Error(`Missing spec source in ${repoRoot}`);
+  }
+  for (const { source, out } of specs) {
+    cpSync(source, out);
+    console.log(`[bundle] Copied spec: ${out}`);
   }
 
-  // Keep the packaged spec's server.version in sync with the npm package version.
+  // Keep each packaged spec's server.version in sync with the npm package version.
   try {
     const pkg = JSON.parse(readFileSync(join(pkgRoot, 'package.json'), 'utf8'));
-    const spec = JSON.parse(readFileSync(specOut, 'utf8'));
-    if (pkg.version && spec.server && spec.server.version !== pkg.version) {
-      spec.server.version = pkg.version;
-      writeFileSync(specOut, JSON.stringify(spec, null, 2) + '\n', 'utf8');
-      console.log(`[bundle] Spec server.version -> ${pkg.version}`);
+    for (const { out } of specs) {
+      const spec = JSON.parse(readFileSync(out, 'utf8'));
+      if (pkg.version && spec.server && spec.server.version !== pkg.version) {
+        spec.server.version = pkg.version;
+        writeFileSync(out, JSON.stringify(spec, null, 2) + '\n', 'utf8');
+        console.log(`[bundle] ${out} server.version -> ${pkg.version}`);
+      }
     }
   } catch (err) {
     console.warn(`[bundle] Could not patch spec version: ${err instanceof Error ? err.message : String(err)}`);

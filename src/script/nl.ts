@@ -211,8 +211,9 @@ export function explainEabCommand(
   commandName: string,
   targetChip?: string,
   messages: Messages = {},
+  chipTokens?: Record<string, string[]>,
 ): Record<string, unknown> {
-  const entry = findCatalogEntry(entries, commandName, targetChip);
+  const entry = findCatalogEntry(entries, commandName, targetChip, chipTokens);
   if (!entry) {
     const available = Array.from(new Set(entries.map((item) => `${item.commandName} (${item.targetChip})`))).sort();
     return {
@@ -222,14 +223,23 @@ export function explainEabCommand(
     };
   }
 
+  // Keep the caller's chip token when it selects this entry's family (e.g. ft80x
+  // for the bt81x family), so the example invocation matches what will run.
+  const requested = targetChip?.trim().toLowerCase();
+  const chipToken =
+    requested && (entry.chipGen?.toLowerCase() === requested ||
+      chipTokens?.[entry.chipGen ?? '']?.some((token) => token.toLowerCase() === requested))
+      ? requested
+      : entry.chipGen;
+
   return {
     status: 'ok',
     command: entry.commandName,
     targetChip: entry.targetChip,
-    chipGen: entry.chipGen ?? null,
+    chipGen: chipToken ?? null,
     toolName: entry.toolName,
     description: entry.descriptionShort || '(no short description)',
-    invocation: buildExampleInvocation(entry),
+    invocation: buildExampleInvocation(entry, chipToken),
     arguments: entry.arguments.map((argument) => ({
       shortFlag: argument.shortFlag,
       longFlag: argument.longFlag,

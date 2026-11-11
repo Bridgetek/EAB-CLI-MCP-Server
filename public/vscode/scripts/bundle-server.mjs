@@ -5,15 +5,15 @@
  *  1. esbuild-bundle the MCP server entry (src/script/index.ts) into a single
  *     self-contained `server/dist/index.js` — this pulls in
  *     `@modelcontextprotocol/sdk` so the .vsix has no external npm dependency.
- *  2. Copy the spec file (EAB_mcp_data.json) into `server/`.
+ *  2. Copy the spec files (EAB_mcp_data*.json) into `server/`.
  *
  * The extension's contributes.mcp + extension.ts point at:
  *    server/dist/index.js   (MCP server)
- *    server/EAB_mcp_data.json  (spec)
+ *    server/EAB_mcp_data*.json  (specs — one per supported EAB version)
  */
 
 import { build } from 'esbuild';
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -29,9 +29,13 @@ const srcDistEntry = resolve(repoRoot, 'src', 'dist', 'index.js');
 
 const outDir = join(extRoot, 'server', 'dist');
 const outFile = join(outDir, 'index.js');
-const specFile = join(extRoot, 'server', 'EAB_mcp_data.json');
 
-const specSource = resolve(repoRoot, 'EAB_mcp_data.json');
+/** Every spec file in the repo root — one per supported EAB version. */
+function specSources() {
+  return readdirSync(repoRoot)
+    .filter((name) => /^EAB_mcp_data.*\.json$/i.test(name))
+    .map((name) => ({ source: resolve(repoRoot, name), out: join(extRoot, 'server', name) }));
+}
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
@@ -53,12 +57,29 @@ async function main() {
     logLevel: 'info',
   });
 
-  // Copy the spec file.
-  if (existsSync(specSource)) {
-    cpSync(specSource, specFile);
-    console.log(`[bundle] Copied spec: ${specFile}`);
-  } else {
-    throw new Error(`Missing spec source: ${specSource}`);
+  // Copy every spec file (one per supported EAB version).
+  const specs = specSources();
+  if (specs.length === 0) {
+    throw new Error(`Missing spec source in ${repoRoot}`);
+  }
+  for (const { source, out } of specs) {
+    cpSync(source, out);
+    console.log(`[bundle] Copied spec: ${out}`);
+  }
+
+  // Keep each packaged spec's server.version in sync with the extension version.
+  try {
+    const pkg = JSON.parse(readFileSync(join(extRoot, 'package.json'), 'utf8'));
+    for (const { out } of specs) {
+      const spec = JSON.parse(readFileSync(out, 'utf8'));
+      if (pkg.version && spec.server && spec.server.version !== pkg.version) {
+        spec.server.version = pkg.version;
+        writeFileSync(out, JSON.stringify(spec, null, 2) + '\n', 'utf8');
+        console.log(`[bundle] ${out} server.version -> ${pkg.version}`);
+      }
+    }
+  } catch (err) {
+    console.warn(`[bundle] Could not patch spec version: ${err instanceof Error ? err.message : String(err)}`);
   }
 
   console.log('[bundle] Done.');

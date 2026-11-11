@@ -13,7 +13,7 @@ This helps with:
 - discovering available EAB commands from AI assistants
 - running conversion/compression workflows
 - generating firmware-friendly artifacts
-- supporting both `bt82x` and legacy chip workflows from one MCP server
+- supporting EAB 4.6+ (`bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`) and EAB <= 4.5 (`82x` / `pre82x`) from one MCP server
 
 ## Distribution
 
@@ -29,13 +29,31 @@ This page documents running the **Node.js MCP server directly from the source co
 
 ## Core Features
 
-- **Typed per-command tools** — every EAB command is published as its own MCP tool (`eab_*`) with a JSON data from `EAB_mcp_data.json` (option names, types, enums, defaults, required flags)
+- **Typed per-command tools** — every EAB command is published as its own MCP tool (`eab_*`) with JSON data from the spec (option names, types, enums, defaults, required flags)
 - **Natural-language assistant** (BT820-MCP style) — `ask_eab`, `suggest_eab_command`, `explain_eab_command` and `find_relevant_eab_tool` let agents discover the right command from a plain-English request
-- Support for both `82x` (BT82X) and `pre82x` (legacy) command families through a `chip_gen` selector
+- Support for both CLI flavours through a `chip_gen` selector: EAB 4.6+ chip tokens (`bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`) and EAB <= 4.5 chip groups (`82x` / `pre82x`)
 - Input binding from structured arguments (snake_case) to CLI flags / positionals
 - **Mandatory confirmation flow** — every tool always returns a preview + `requestId`; the CLI is only invoked through `execute_eab_tool_call` with `confirm=true` after the user approves. `update_eab_tool_call` lets you add / remove / change options before running
-- **Spec-driven architecture** — server identity, skill names, tool names/descriptions/schemas, messages and output contracts all live in a single `EAB_mcp_data.json`. The engine (`src/script`) is generic: a brand-new MCP server is just a new spec file (+ its own catalog CSV), no source changes
+- **Spec-driven architecture** — server identity, skill names, tool names/descriptions/schemas, messages and output contracts all live in a spec file. The engine (`src/script`) is generic: a brand-new MCP server is just a new spec file (+ its own catalog CSV), no source changes
+- **Multi-version support** — one spec per EAB CLI flavour, selected automatically from the installed `eab_tools.exe`
 - Automatic path discovery / validation for `eab_tools.exe`
+
+## EAB version support
+
+| EAB version | CLI chip tokens | Spec file |
+|---|---|---|
+| **4.6+** | `bt82x`, `bt81x`, `bt88x`, `ft81x`, `ft80x` | `EAB_mcp_data_for_EAB4.6.0.json` |
+| **≤ 4.5** | `82x`, `pre82x` | `EAB_mcp_data.json` |
+
+Spec resolution order:
+
+1. `EAB_MCP_SPEC` env var or `--spec <path>` — explicit, always wins.
+2. The flavour of the resolved `eab_tools.exe` (from `EAB_TOOLS_PATH`, or auto-discovered) is detected from its `--help` chip tokens.
+3. Otherwise the legacy spec is used.
+
+If the loaded spec and the CLI disagree, tool responses include a `cliVersionWarning` naming the spec to load. `eab://server` reports the active spec, its flavour and the reason it was chosen.
+
+> **EAB 4.6 CLI change:** the chip-group tokens `82x` / `pre82x` were replaced by per-generation tokens `bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`. `bt81x`, `bt88x`, `ft81x` and `ft80x` share one command family, so the same options apply to all four. Commands shared by every chip (`compress`, `bin2c`, `font_info`) take no chip token.
 
 ## Quick Start
 
@@ -90,7 +108,7 @@ Use the snippets in [MCP Client configuration](#mcp-client-configuration).
 
 ## Available Tools
 
-The full CLI reference lives in `EAB_mcp_data.json`. The MCP server exposes it through the following tools:
+The full CLI reference lives in the spec files — `EAB_mcp_data_for_EAB4.6.0.json` for EAB 4.6+ and `EAB_mcp_data.json` for EAB <= 4.5. The server auto-selects the matching spec from the installed `eab_tools.exe`. It exposes the catalog through the following tools:
 
 ### Generic tools
 
@@ -103,26 +121,26 @@ The full CLI reference lives in `EAB_mcp_data.json`. The MCP server exposes it t
 
 ### Typed per-command tools (`eab_<command>`)
 
-Each tool accepts structured options (snake_case keys), an optional `chip_gen` (`82x` / `pre82x`) and an optional `EAB_TOOL_PATH`. Typed tools **never run the CLI directly** — they return a preview + `requestId`, and execution always requires a final user confirmation.
+Each tool accepts structured options (snake_case keys), an optional `chip_gen` (`bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x` on EAB 4.6+; `82x` / `pre82x` on EAB <= 4.5) and an optional `EAB_TOOL_PATH`. Typed tools **never run the CLI directly** — they return a preview + `requestId`, and execution always requires a final user confirmation.
 
 | Tool | Command | Chips |
 |---|---|---|
-| `eab_animation` | Convert a GIF to an EVE ASTC animation asset | 82x, pre82x |
-| `eab_audio` | Convert audio to an EVE-compatible format | 82x, pre82x |
+| `eab_animation` | Convert a GIF to an EVE ASTC animation asset | bt82x, bt81x family |
+| `eab_audio` | Convert audio to an EVE-compatible format | bt82x, bt81x family |
 | `eab_bin2c` | Convert a binary file to a C array source | Both (no `chip_gen`) |
 | `eab_compress` | Compress/decompress assets (zlib / zopfli) | Both (no `chip_gen`) |
-| `eab_disassembler` | Disassemble an EVE display-list binary | 82x, pre82x |
-| `eab_flash_gen` | Pack assets into a single flash image | 82x, pre82x |
-| `eab_flash_prog` | Program / verify / read SPI flash over USB | 82x, pre82x |
-| `eab_font` | Convert a TTF/OTF font to an EVE font asset | 82x, pre82x |
-| `eab_font_encode` | Encode text using a generated font map (JSON) | 82x |
+| `eab_disassembler` | Disassemble an EVE display-list binary | bt82x, bt81x family |
+| `eab_flash_gen` | Pack assets into a single flash image | bt82x, bt81x family |
+| `eab_flash_prog` | Program / verify / read SPI flash over USB | bt82x, bt81x family |
+| `eab_font` | Convert a TTF/OTF font to an EVE font asset | bt82x, bt81x family |
+| `eab_font_encode` | Encode text using a generated font map (JSON) | bt82x |
 | `eab_font_info` | Read metadata from an EVE font file | Both (no `chip_gen`) |
-| `eab_fwtouch` | Customize legacy touch firmware | pre82x |
-| `eab_img_cvt` | Convert an image to an EVE bitmap format | 82x, pre82x |
-| `eab_img_val` | Validate image compatibility | 82x, pre82x |
-| `eab_jpeg_optimize` | Re-encode a JPEG at a target quality | pre82x |
-| `eab_raw_viewer` | Visualize a raw pixel buffer (→ PNG) | 82x |
-| `eab_video` | Convert video to an EVE MJPEG stream | 82x, pre82x |
+| `eab_fwtouch` | Customize legacy touch firmware | bt81x family |
+| `eab_img_cvt` | Convert an image to an EVE bitmap format | bt82x, bt81x family |
+| `eab_img_val` | Validate image compatibility | bt82x, bt81x family |
+| `eab_jpeg_optimize` | Re-encode a JPEG at a target quality | bt81x family |
+| `eab_raw_viewer` | Visualize a raw pixel buffer (→ PNG) | bt82x, bt81x family |
+| `eab_video` | Convert video to an EVE MJPEG stream | bt82x, bt81x family |
 
 ### Natural-language tools
 
@@ -147,10 +165,10 @@ Each tool accepts structured options (snake_case keys), an optional `chip_gen` (
 
 ### Explain a command
 
-`explain_eab_command` with `command = "img_cvt"` returns the chip generation (`82x`), every option (flag, type, default, required), and the example invocation:
+`explain_eab_command` with `command = "img_cvt"` returns the chip token (`bt82x`), every option (flag, type, default, required), and the example invocation:
 
 ```text
-eab_tools.exe 82x img_cvt --input <input> --output-dir <output-dir> --format <format>
+eab_tools.exe bt82x img_cvt --input <input> --output-dir <output-dir> --format <format>
 ```
 
 ### Convert an image (typed tool — mandatory confirmation flow)
@@ -163,7 +181,7 @@ Step 1 — build the command and get a preview (`eab_img_cvt`):
   "input": "assets/logo.png",
   "output_dir": "./out",
   "format": "RGB565",
-  "chip_gen": "82x"
+  "chip_gen": "bt82x"
 }
 ```
 
@@ -193,7 +211,7 @@ The CLI is never invoked unless this final step runs with `confirm: true`.
 
 ### Compress assets
 
-`eab_compress` — a legacy "Both" command, so it has no `chip_gen`:
+`eab_compress` — a shared command, so it has no `chip_gen`:
 
 ```text
 {
@@ -226,7 +244,7 @@ High-risk tools such as `eab_flash_prog` are always gated: build a preview with 
 
 ```text
 {
-  "chip_gen": "82x",
+  "chip_gen": "bt82x",
   "module": "FT4222",
   "update": "./out/flash.bin"
 }
@@ -236,18 +254,18 @@ Then `execute_eab_tool_call` with `confirm: true` after the user approves the pr
 
 ### Switch chip families
 
-For commands that support both generations, use `chip_gen`:
+For commands that support both chip families, use `chip_gen`:
 
 ```text
 {
-  "chip_gen": "pre82x",
+  "chip_gen": "bt81x",
   "input": "./assets/splash.png",
   "output_dir": "./out",
   "format": "L4"
 }
 ```
 
-## Spec-driven server (`EAB_mcp_data.json`)
+## Spec-driven server (`EAB_mcp_data*.json`)
 
 Everything that defines this MCP server lives in one file at the repository root:
 
@@ -265,7 +283,7 @@ The source code is a **generic engine** — it contains no tool names, descripti
 
 ### Create a new MCP server with just a JSON file
 
-1. Copy `EAB_mcp_data.json`.
+1. Copy the spec file(s) — `EAB_mcp_data.json` (EAB <= 4.5) and/or `EAB_mcp_data_for_EAB4.6.0.json` (EAB 4.6+).
 2. Change `server.name`, `messages`, `tools` (names/descriptions), and replace `catalog.commands` with your own command catalog.
 
 ## MCP Client configuration

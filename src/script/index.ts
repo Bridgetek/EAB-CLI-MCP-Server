@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -33,25 +33,25 @@ import { buildEabToolDefinitions, selectEntryForCommand } from './toolRegistry.j
 import { analyzeIntent, explainEabCommand, findRelevantEabTool, retrieveAnswer, searchCatalog } from './nl.js';
 import { loadSpec, msg as specMsg } from './spec.js';
 import type { McpSpec } from './spec.js';
-import { resolveEabToolPath } from './pathResolver.js';
+import { detectEabCliFlavor, resolveEabToolPath } from './pathResolver.js';
+import type { EabCliFlavor } from './pathResolver.js';
 import type { CatalogEntry, PendingRequest, ResolvedToolPathResult, ToolDefinition, TypedToolsConfig } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 /**
- * Locate EAB_mcp_data.json by walking up from the compiled bundle directory, so
+ * Locate the spec directory by walking up from the compiled bundle directory, so
  * the same engine works from any distribution layout:
  *   - repo  : src/dist            ->  <repo>/EAB_mcp_data.json
  *   - vsix  : server/dist         ->  <extension>/server/EAB_mcp_data.json
  *   - npm   : dist                ->  <package>/EAB_mcp_data.json
  */
-function findDefaultSpecPath(): string {
+function findSpecDirectory(): string {
   let dir = __dirname;
   for (let depth = 0; depth < 6; depth += 1) {
-    const candidate = resolve(dir, 'EAB_mcp_data.json');
-    if (existsSync(candidate)) {
-      return candidate;
+    if (existsSync(resolve(dir, 'EAB_mcp_data.json'))) {
+      return dir;
     }
     const parent = dirname(dir);
     if (parent === dir) {
@@ -59,26 +59,81 @@ function findDefaultSpecPath(): string {
     }
     dir = parent;
   }
-  return resolve(__dirname, '..', '..', 'EAB_mcp_data.json');
+  return resolve(__dirname, '..', '..');
 }
 
-const defaultSpecPath = findDefaultSpecPath();
+const specDirectory = findSpecDirectory();
+const defaultSpecPath = resolve(specDirectory, 'EAB_mcp_data.json');
 
-// Spec resolution: env EAB_MCP_SPEC, then --spec <path>, then the default file.
-// A brand-new MCP server = a new spec file (plus its own catalog).
-function resolveSpecPathArg(): string {
+/** Every EAB_mcp_data*.json in the spec directory (one per supported EAB version). */
+function findSpecCandidates(): string[] {
+  try {
+    return readdirSync(specDirectory)
+      .filter((name) => /^EAB_mcp_data.*\.json$/i.test(name))
+      .map((name) => resolve(specDirectory, name))
+      .sort();
+  } catch {
+    return [defaultSpecPath];
+  }
+}
+
+/** Classify a spec by the chip tokens used in its catalog. */
+function specFlavor(specPath: string): EabCliFlavor {
+  try {
+    const parsed = JSON.parse(readFileSync(specPath, 'utf8')) as McpSpec;
+    const tokens = new Set(
+      (parsed.catalog?.commands ?? [])
+        .map((command) => command.chipGen?.toLowerCase())
+        .filter((token): token is string => Boolean(token)),
+    );
+    if (['bt82x', 'bt81x', 'bt88x', 'ft81x', 'ft80x'].some((token) => tokens.has(token))) {
+      return 'eab46';
+    }
+    if (['82x', 'pre82x'].some((token) => tokens.has(token))) {
+      return 'legacy';
+    }
+  } catch {
+    // Unreadable spec — treat as unknown.
+  }
+  return 'unknown';
+}
+
+/**
+ * Pick the spec that matches the installed eab_tools.exe.
+ *
+ * Resolution order:
+ *   1. EAB_MCP_SPEC env var / --spec <path>  — explicit, never auto-switched.
+ *   2. The CLI flavour detected from the resolved eab_tools.exe (--help tokens).
+ *   3. The legacy spec (EAB_mcp_data.json) as the safe default.
+ */
+function resolveSpecPathArg(): { specPath: string; flavor: EabCliFlavor; reason: string } {
   const envPath = process.env.EAB_MCP_SPEC?.trim();
   if (envPath) {
-    return resolve(process.cwd(), envPath);
+    const explicit = resolve(process.cwd(), envPath);
+    return { specPath: explicit, flavor: specFlavor(explicit), reason: 'EAB_MCP_SPEC' };
   }
   const argIndex = process.argv.indexOf('--spec');
   if (argIndex >= 0 && process.argv[argIndex + 1]) {
-    return resolve(process.cwd(), process.argv[argIndex + 1]);
+    const explicit = resolve(process.cwd(), process.argv[argIndex + 1]);
+    return { specPath: explicit, flavor: specFlavor(explicit), reason: '--spec' };
   }
-  return defaultSpecPath;
+
+  const candidates = findSpecCandidates();
+  const toolPath = process.env.EAB_TOOLS_PATH?.trim();
+  const detected = toolPath ? detectEabCliFlavor(toolPath) : 'unknown';
+
+  if (detected !== 'unknown') {
+    const match = candidates.find((candidate) => specFlavor(candidate) === detected);
+    if (match) {
+      return { specPath: match, flavor: detected, reason: `detected ${detected} CLI` };
+    }
+  }
+
+  return { specPath: defaultSpecPath, flavor: specFlavor(defaultSpecPath), reason: 'default' };
 }
 
-const specPath = resolveSpecPathArg();
+const specSelection = resolveSpecPathArg();
+const specPath = specSelection.specPath;
 const spec: McpSpec = loadSpec(specPath);
 const typedCfg: TypedToolsConfig = spec.typedTools;
 const { name: serverName, version: serverVersion } = spec.server;
@@ -162,7 +217,24 @@ function createEabServer(): Server {
 }
 
 function findCommandEntry(commandName: string, targetChip?: string): CatalogEntry | undefined {
-  return findCatalogEntry(catalog, commandName, targetChip);
+  return findCatalogEntry(catalog, commandName, targetChip, typedCfg.chipTokens);
+}
+
+/**
+ * Resolve the chip token to put on the CLI for a request. When the caller asked
+ * for a token (e.g. "ft80x") we keep it verbatim — several tokens can select the
+ * same command family (bt81x / bt88x / ft81x / ft80x). Otherwise fall back to the
+ * catalog entry's default token.
+ */
+function resolveChipToken(entry: CatalogEntry, requested?: string): string | undefined {
+  const token = requested?.trim();
+  return token && token.length > 0 ? token : entry.chipGen;
+}
+
+/** Render the "chip command" part of a preview, e.g. "bt82x img_cvt". */
+function displayCommandFor(entry: CatalogEntry, chipToken?: string): string {
+  const chip = chipToken ?? entry.chipGen;
+  return `${chip ? `${chip} ` : ''}${entry.commandName}`;
 }
 
 function buildExecutionResult(args: { toolPath: string; argv: string[] }): Promise<{ exitCode: number; stdout: string; stderr: string }> {
@@ -199,7 +271,7 @@ function summarizeRequest(entry: CatalogEntry | undefined, commandName: string, 
     return `${commandName} ${cliArgs.join(' ')}`.trim();
   }
 
-  return `${describeEntry(entry)} | preview: ${cliArgs.join(' ') || '(no extra arguments)'}`;
+  return `${describeEntry(entry)} | preview: ${commandName} ${cliArgs.join(' ')}`.trim();
 }
 
 function hasRequiredFlags(entry: CatalogEntry, cliArgs: string[]): string[] {
@@ -221,11 +293,40 @@ function missingToolPathResponse(resolvedToolPath: ResolvedToolPathResult) {
   };
 }
 
+/**
+ * Warn when the resolved eab_tools.exe speaks a different CLI flavour than the
+ * loaded spec. The command would fail with "Tool '<token>' not found", so the
+ * caller should point the user at the matching spec (EAB_MCP_SPEC / --spec).
+ */
+function cliFlavorWarning(toolPath: string): Record<string, unknown> | undefined {
+  const detected = detectEabCliFlavor(toolPath);
+  if (detected === 'unknown' || detected === specSelection.flavor) {
+    return undefined;
+  }
+  const expected = detected === 'eab46' ? 'EAB_mcp_data_for_EAB4.6.0.json' : 'EAB_mcp_data.json';
+  return {
+    detectedCli: detected,
+    loadedSpec: specPath,
+    loadedSpecFlavor: specSelection.flavor,
+    message:
+      `The eab_tools.exe at "${toolPath}" speaks the ${detected} CLI, but this server loaded the ` +
+      `${specSelection.flavor} spec (${specPath}). Chip tokens will not match.`,
+    fix: `Restart the server with EAB_MCP_SPEC pointing at ${expected}, or set EAB_TOOLS_PATH to a matching eab_tools.exe.`,
+  };
+}
+
+/** Attach the CLI-flavour warning (if any) to a tool response. */
+function withFlavorWarning<T extends Record<string, unknown>>(payload: T, toolPath: string): T {
+  const warning = cliFlavorWarning(toolPath);
+  return warning ? { ...payload, cliVersionWarning: warning } : payload;
+}
+
 async function prepareToolCall(input: unknown) {
   const payload = (input ?? {}) as {
     EAB_TOOL_PATH?: string;
     commandName?: string;
     targetChip?: string;
+    chipGen?: string;
     cliArgs?: string[];
   };
 
@@ -242,7 +343,7 @@ async function prepareToolCall(input: unknown) {
     return missingToolPathResponse(resolvedToolPath);
   }
 
-  const entry = findCommandEntry(commandName, payload.targetChip);
+  const entry = findCommandEntry(commandName, payload.chipGen ?? payload.targetChip);
   if (!entry) {
     return {
       status: 'unknown_command',
@@ -251,6 +352,7 @@ async function prepareToolCall(input: unknown) {
     };
   }
 
+  const chipToken = resolveChipToken(entry, payload.chipGen);
   const cliArgs = payload.cliArgs ?? [];
   const missingRequiredFlags = hasRequiredFlags(entry, cliArgs);
   const requestId = randomUUID();
@@ -260,29 +362,34 @@ async function prepareToolCall(input: unknown) {
     commandName: entry.commandName,
     toolPath: resolvedToolPath.selectedPath,
     cliArgs,
-    summary: summarizeRequest(entry, commandName, cliArgs),
+    chipGen: chipToken,
+    summary: summarizeRequest(entry, displayCommandFor(entry, chipToken), cliArgs),
     confirmationRequired: true,
     catalogEntry: entry,
   };
 
   pendingRequests.set(requestId, request);
 
-  return {
-    status: 'confirmation_required',
-    requestId,
-    toolPath: resolvedToolPath.selectedPath,
-    commandName: entry.commandName,
-    targetChip: entry.targetChip,
-    summary: request.summary,
-    cliArgs,
-    missingRequiredFlags,
-    catalogEntry: entry,
-    message: msg('prepare_confirm_message'),
-    confirmationPrompt: {
-      title: msg('confirm_title'),
-      body: request.summary,
+  return withFlavorWarning(
+    {
+      status: 'confirmation_required',
+      requestId,
+      toolPath: resolvedToolPath.selectedPath,
+      commandName: entry.commandName,
+      targetChip: entry.targetChip,
+      chipGen: chipToken ?? null,
+      summary: request.summary,
+      cliArgs,
+      missingRequiredFlags,
+      catalogEntry: entry,
+      message: msg('prepare_confirm_message'),
+      confirmationPrompt: {
+        title: msg('confirm_title'),
+        body: request.summary,
+      },
     },
-  };
+    resolvedToolPath.selectedPath,
+  );
 }
 
 async function executeToolCall(input: unknown) {
@@ -324,7 +431,9 @@ async function executeToolCall(input: unknown) {
   }
 
   const entry = pending.catalogEntry;
-  const argv = entry ? buildCommandArgv(entry, pending.cliArgs) : [pending.commandName, ...pending.cliArgs];
+  const argv = entry
+    ? buildCommandArgv(entry, pending.cliArgs, pending.chipGen)
+    : [...(pending.chipGen ? [pending.chipGen] : []), pending.commandName, ...pending.cliArgs];
   const result = await buildExecutionResult({
     toolPath: resolvedToolPath.selectedPath,
     argv,
@@ -359,6 +468,7 @@ async function runTypedCommand(toolName: string, input: unknown) {
     groups,
     commandName,
     typeof payload[typedCfg.chipParam] === 'string' ? (payload[typedCfg.chipParam] as string) : undefined,
+    typedCfg,
   );
   if (!entry) {
     return {
@@ -384,8 +494,9 @@ async function runTypedCommand(toolName: string, input: unknown) {
   }
 
   const { cliArgs, missingRequired } = buildCliArgs(entry, options);
-  const displayCommand = `${entry.chipGen ? `${entry.chipGen} ` : ''}${entry.commandName}`;
-  const summary = `${describeEntry(entry)} | preview: ${formatCommandPreview(resolvedToolPath.selectedPath, displayCommand, cliArgs)}`;
+  const requestedChip = typeof payload[typedCfg.chipParam] === 'string' ? (payload[typedCfg.chipParam] as string) : undefined;
+  const chipToken = resolveChipToken(entry, requestedChip);
+  const summary = `${describeEntry(entry)} | preview: ${formatCommandPreview(resolvedToolPath.selectedPath, displayCommandFor(entry, chipToken), cliArgs)}`;
 
   const requestId = randomUUID();
   const request: PendingRequest = {
@@ -395,7 +506,7 @@ async function runTypedCommand(toolName: string, input: unknown) {
     toolPath: resolvedToolPath.selectedPath,
     cliArgs,
     options,
-    chipGen: entry.chipGen,
+    chipGen: chipToken,
     summary,
     confirmationRequired: true,
     catalogEntry: entry,
@@ -403,23 +514,27 @@ async function runTypedCommand(toolName: string, input: unknown) {
 
   pendingRequests.set(requestId, request);
 
-  return {
-    status: 'confirmation_required',
-    requestId,
-    toolPath: resolvedToolPath.selectedPath,
-    commandName: entry.commandName,
-    targetChip: entry.targetChip,
-    summary,
-    options,
-    cliArgs,
-    missingRequired,
-    message: msg('typed_confirmation_required'),
-    confirmationPrompt: {
-      title: msg('confirm_title'),
-      body: summary,
-      question: msg('confirm_question'),
+  return withFlavorWarning(
+    {
+      status: 'confirmation_required',
+      requestId,
+      toolPath: resolvedToolPath.selectedPath,
+      commandName: entry.commandName,
+      targetChip: entry.targetChip,
+      chipGen: chipToken ?? null,
+      summary,
+      options,
+      cliArgs,
+      missingRequired,
+      message: msg('typed_confirmation_required'),
+      confirmationPrompt: {
+        title: msg('confirm_title'),
+        body: summary,
+        question: msg('confirm_question'),
+      },
     },
-  };
+    resolvedToolPath.selectedPath,
+  );
 }
 
 /**
@@ -475,13 +590,13 @@ function updateEabToolCall(input: unknown) {
     if (entry) {
       const { cliArgs } = buildCliArgs(entry, updated);
       pending.cliArgs = cliArgs;
-      const displayCommand = `${entry.chipGen ? `${entry.chipGen} ` : ''}${entry.commandName}`;
-      pending.summary = `${describeEntry(entry)} | preview: ${formatCommandPreview(pending.toolPath ?? 'CLI', displayCommand, cliArgs)}`;
+      pending.summary = `${describeEntry(entry)} | preview: ${formatCommandPreview(pending.toolPath ?? 'CLI', displayCommandFor(entry, pending.chipGen), cliArgs)}`;
     }
   } else if (Array.isArray(payload.cliArgs)) {
     // Raw prepare request: replace the raw CLI argument list.
     pending.cliArgs = payload.cliArgs;
-    pending.summary = `${pending.commandName} ${payload.cliArgs.join(' ')}`.trim();
+    const chipPrefix = pending.chipGen ? `${pending.chipGen} ` : '';
+    pending.summary = `${chipPrefix}${pending.commandName} ${payload.cliArgs.join(' ')}`.trim();
   }
 
   pendingRequests.set(pending.requestId, pending);
@@ -532,9 +647,10 @@ function suggestEabCommand(input: unknown) {
     intent,
     suggested_command: best.entry.commandName,
     targetChip: payload.targetChip ?? best.entry.targetChip,
+    chipGen: best.entry.chipGen ?? null,
     mcpTool: `${typedCfg.prefix}${best.entry.commandName}`,
     explanation: describeEntry(best.entry),
-    example: formatCommandPreview('CLI', `${best.entry.chipGen ? `${best.entry.chipGen} ` : ''}${best.entry.commandName}`, []),
+    example: formatCommandPreview('CLI', displayCommandFor(best.entry), []),
     next_step: `Call ${typedCfg.prefix}${best.entry.commandName} with the required options, or prepare_eab_tool_call with commandName="${best.entry.commandName}".`,
   };
 }
@@ -665,7 +781,7 @@ const handlers: Record<string, HandlerFn> = {
     if (!payload.command?.trim()) {
       return { status: 'invalid_request', message: msg('missing_command_arg') };
     }
-    return explainEabCommand(catalog, payload.command, payload.targetChip, spec.messages);
+    return explainEabCommand(catalog, payload.command, payload.targetChip, spec.messages, typedCfg.chipTokens);
   },
   find_relevant: (args) => {
     const payload = (args ?? {}) as { task?: string };
@@ -833,9 +949,16 @@ const resourceDefinitions = [
   {
     uri: 'eab://server',
     name: 'EAB server info',
-    description: 'Server identity, version and spec path.',
+    description: 'Server identity, version, spec path and detected CLI flavour.',
     mimeType: 'application/json',
-    body: () => ({ serverName, serverVersion, specPath }),
+    body: () => ({
+      serverName,
+      serverVersion,
+      specPath,
+      specFlavor: specSelection.flavor,
+      specReason: specSelection.reason,
+      availableSpecs: findSpecCandidates(),
+    }),
   },
   {
     uri: 'eab://instructions',
@@ -1282,7 +1405,7 @@ function printHelp(): string {
     '  --transport <stdio|http|both>  Transport to serve (default: stdio)',
     '  --port <n>                     HTTP port when transport is http/both (default: 8397)',
     '  --host <ip>                    HTTP host to bind (default: 127.0.0.1)',
-    '  --spec <path>                  Path to an alternative EAB_mcp_data.json spec',
+    '  --spec <path>                  Path to an alternative EAB_mcp_data*.json spec',
     '  -h, --help                     Show this help and exit',
     '',
     'Environment:',
@@ -1291,6 +1414,12 @@ function printHelp(): string {
     '  EAB_MCP_HOST                   Same as --host',
     '  EAB_MCP_SPEC                   Path to an alternative spec file',
     '  EAB_TOOLS_PATH                 Absolute path to eab_tools.exe (auto-discovered when unset)',
+    '',
+    'EAB version support:',
+    '  EAB_mcp_data.json                  EAB <= 4.5 (chip groups: 82x / pre82x)',
+    '  EAB_mcp_data_for_EAB4.6.0.json     EAB 4.6+ (chip tokens: bt82x / bt81x / bt88x / ft81x / ft80x)',
+    '  The matching spec is chosen from the eab_tools.exe flavour when EAB_TOOLS_PATH is set;',
+    '  otherwise the legacy spec is used. Override with EAB_MCP_SPEC or --spec.',
     '',
     'MCP client config:',
     '  npm install -g eab-mcp-server',

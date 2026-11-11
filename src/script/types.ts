@@ -21,7 +21,13 @@ export interface CatalogArgument {
   description: string;
 }
 
-export type ChipGen = '82x' | 'pre82x';
+/**
+ * Chip token that selects a command family on the CLI.
+ * EAB <= 4.5 uses "82x" / "pre82x"; EAB 4.6 uses "bt82x" / "bt81x" / "bt88x" /
+ * "ft81x" / "ft80x". The engine treats it as an opaque string so a new spec can
+ * introduce new tokens without source changes.
+ */
+export type ChipGen = string;
 
 export interface CatalogEntry {
   toolType: string;
@@ -30,7 +36,7 @@ export interface CatalogEntry {
   descriptionShort: string;
   command: string;
   commandName: string;
-  /** Chip generation prefix found in the command, e.g. "82x" for "eab_tools.exe 82x img_cvt". */
+  /** Default chip token for this entry, e.g. "82x" (EAB <= 4.5) or "bt82x" (EAB 4.6). */
   chipGen?: ChipGen;
   arguments: CatalogArgument[];
 }
@@ -53,6 +59,12 @@ export interface TypedToolsConfig {
   pathParam: string;
   mandatoryConfirmation: boolean;
   descriptionNote: string;
+  /**
+   * Optional map from a catalog chipGen (command family) to the CLI chip tokens
+   * that select it. EAB 4.6 exposes one family ("bt81x") for four chip tokens
+   * (bt81x / bt88x / ft81x / ft80x). When omitted, each chipGen is its own token.
+   */
+  chipTokens?: Record<string, string[]>;
 }
 
 export interface CatalogSearchHit {
@@ -82,7 +94,7 @@ export interface PendingRequest {
   cliArgs: string[];
   /** Structured options (snake_case keys) used to build cliArgs. Present for typed eab_* requests. */
   options?: Record<string, unknown>;
-  /** Chip generation prefix (82x / pre82x) when the command is chip-specific. */
+  /** Chip token used for this request (e.g. "82x", "pre82x", "bt82x", "bt81x"). */
   chipGen?: string;
   summary: string;
   confirmationRequired: boolean;
