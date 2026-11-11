@@ -3,6 +3,7 @@ import { constants as fsConstants } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import os from 'node:os';
+import { EAB_CLI_REPO_URL, getEabCliInstallDir, readEabToolVersion } from './eabInstaller.js';
 import type { ResolvedToolPathResult } from './types.js';
 
 /**
@@ -62,6 +63,12 @@ export async function discoverEabToolPaths(): Promise<string[]> {
   const username = os.userInfo().username || process.env.USERNAME || 'User';
   const allHits = new Set<string>();
 
+  // EAB CLI package downloaded by install_eab_cli (Bridgetek/EAB-CLI).
+  const autoInstalled = join(getEabCliInstallDir(), 'eab_tools.exe');
+  if (await pathExists(autoInstalled)) {
+    allHits.add(autoInstalled);
+  }
+
   for (const rootFactory of COMMON_ROOTS) {
     const root = rootFactory(username);
     for (const candidate of await scanForExecutables(root)) {
@@ -72,11 +79,30 @@ export async function discoverEabToolPaths(): Promise<string[]> {
   return Array.from(allHits).map(normalizePathPath).sort((left, right) => left.localeCompare(right));
 }
 
-export async function resolveEabToolPath(inputPath?: string): Promise<ResolvedToolPathResult> {
-  const instructions = [
+export interface DiscoveredEabTool {
+  path: string;
+  version?: string;
+  flavor: EabCliFlavor;
+  managed: boolean;
+}
+
+/** Describe every discovered eab_tools.exe with its version and CLI flavour. */
+export async function describeDiscoveredEabTools(): Promise<DiscoveredEabTool[]> {
+  const managedDir = getEabCliInstallDir().toLowerCase();
+  const paths = await discoverEabToolPaths();
+  return paths.map((toolPath) => ({
+    path: toolPath,
+    version: readEabToolVersion(toolPath),
+    flavor: detectEabCliFlavor(toolPath),
+    managed: toolPath.toLowerCase().startsWith(managedDir),
+  }));
+}
+
+export async function resolveEabToolPath(inputPath?: string): Promise<ResolvedToolPathResult> {  const instructions = [
     'Search common EVE Asset Builder installation folders for eab_tools.exe.',
     'If multiple valid executables are found, present them to the user and wait for a selection.',
-    'If none are found, ask the user to provide the full path to eab_tools.exe.',
+    `If none are found, call check_eab_installation, then offer to download EAB from ${EAB_CLI_REPO_URL} with install_eab_cli (confirm=true after the user approves).`,
+    'If the download is not possible, ask the user to provide the full path to eab_tools.exe.',
   ];
 
   // Explicit argument wins; then the EAB_TOOLS_PATH environment variable.
@@ -134,12 +160,42 @@ function readCliHelp(toolPath: string): string {
   }
 }
 
+/** Run a CLI probe and return its combined output (empty string on failure). */
+function runCliProbe(toolPath: string, args: string[]): string {
+  try {
+    const result = spawnSync(toolPath, args, {
+      encoding: 'utf8',
+      timeout: 20000,
+      windowsHide: true,
+      shell: false,
+    });
+    return `${result.stdout ?? ''}\n${result.stderr ?? ''}`;
+  } catch {
+    return '';
+  }
+}
+
 /**
- * Detect which CLI flavour an eab_tools.exe build speaks, by inspecting the chip
- * tokens listed in its `--help` output. EAB 4.6 lists bt82x / bt81x / bt88x /
- * ft81x / ft80x; EAB <= 4.5 lists 82x / pre82x.
+ * Detect which CLI flavour an eab_tools.exe build speaks.
+ *
+ * The top-level `--help` of both flavours lists the same `82x` / `pre82x`
+ * commands, so the reliable discriminator is whether the legacy chip-group
+ * token is actually accepted: EAB <= 4.5 resolves `82x img_cvt`, while EAB 4.6+
+ * rejects it with "Tool '82x' not found" and only accepts chip tokens
+ * (bt82x / bt81x / bt88x / ft81x / ft80x).
  */
 export function detectEabCliFlavor(toolPath: string): EabCliFlavor {
+  const legacyProbe = runCliProbe(toolPath, ['82x', 'img_cvt', '--help']);
+  if (legacyProbe.trim()) {
+    if (/not found/i.test(legacyProbe)) {
+      return 'eab46';
+    }
+    if (/usage:/i.test(legacyProbe)) {
+      return 'legacy';
+    }
+  }
+
+  // Fall back to the chip tokens listed in the top-level help.
   const help = readCliHelp(toolPath).toLowerCase();
   if (!help.trim()) {
     return 'unknown';

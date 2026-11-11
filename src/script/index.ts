@@ -33,8 +33,16 @@ import { buildEabToolDefinitions, selectEntryForCommand } from './toolRegistry.j
 import { analyzeIntent, explainEabCommand, findRelevantEabTool, retrieveAnswer, searchCatalog } from './nl.js';
 import { loadSpec, msg as specMsg } from './spec.js';
 import type { McpSpec } from './spec.js';
-import { detectEabCliFlavor, resolveEabToolPath } from './pathResolver.js';
+import { describeDiscoveredEabTools, detectEabCliFlavor, discoverEabToolPaths, resolveEabToolPath } from './pathResolver.js';
 import type { EabCliFlavor } from './pathResolver.js';
+import {
+  EAB_CLI_REPO,
+  EAB_CLI_REPO_URL,
+  checkEabInstallation,
+  getEabCliInstallDir,
+  getInstalledEabCli,
+  installEabCli,
+} from './eabInstaller.js';
 import type { CatalogEntry, PendingRequest, ResolvedToolPathResult, ToolDefinition, TypedToolsConfig } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -119,7 +127,7 @@ function resolveSpecPathArg(): { specPath: string; flavor: EabCliFlavor; reason:
   }
 
   const candidates = findSpecCandidates();
-  const toolPath = process.env.EAB_TOOLS_PATH?.trim();
+  const toolPath = process.env.EAB_TOOLS_PATH?.trim() || getInstalledEabCli().toolPath;
   const detected = toolPath ? detectEabCliFlavor(toolPath) : 'unknown';
 
   if (detected !== 'unknown') {
@@ -131,19 +139,19 @@ function resolveSpecPathArg(): { specPath: string; flavor: EabCliFlavor; reason:
 
   return { specPath: defaultSpecPath, flavor: specFlavor(defaultSpecPath), reason: 'default' };
 }
-
-const specSelection = resolveSpecPathArg();
-const specPath = specSelection.specPath;
-const spec: McpSpec = loadSpec(specPath);
-const typedCfg: TypedToolsConfig = spec.typedTools;
-const { name: serverName, version: serverVersion } = spec.server;
+let specSelection = resolveSpecPathArg();
+let specPath = specSelection.specPath;
+let spec: McpSpec = loadSpec(specPath);
+let typedCfg: TypedToolsConfig = spec.typedTools;
+let serverName = spec.server.name;
+let serverVersion = spec.server.version;
 
 // Convenience message formatter bound to this spec.
 const msg = (key: string, vars?: Record<string, unknown>): string => specMsg(spec, key, vars);
 
-const catalog: CatalogEntry[] = loadCatalogFromCommands(spec.catalog.commands);
-const groups = groupCatalogEntries(catalog);
-const typedToolDefinitions = typedCfg.enabled ? buildEabToolDefinitions(catalog, typedCfg) : [];
+let catalog: CatalogEntry[] = loadCatalogFromCommands(spec.catalog.commands);
+let groups = groupCatalogEntries(catalog);
+let typedToolDefinitions = typedCfg.enabled ? buildEabToolDefinitions(catalog, typedCfg) : [];
 
 // In-memory store of pending (not-yet-confirmed) tool requests, keyed by requestId.
 const pendingRequests = new Map<string, PendingRequest>();
@@ -285,40 +293,53 @@ function missingToolPathResponse(resolvedToolPath: ResolvedToolPathResult) {
     message: msg('invalid_tool_path'),
     instructions: resolvedToolPath.instructions,
     discoveredPaths: resolvedToolPath.discoveredPaths,
+    install: {
+      repository: EAB_CLI_REPO_URL,
+      installDir: getEabCliInstallDir(),
+      note: `EAB is not installed on this PC. Call check_eab_installation, then install_eab_cli with confirm=true to download EAB from ${EAB_CLI_REPO}.`,
+    },
     requiredSteps: [
       'Search common installation folders for the CLI executable.',
       'If multiple valid executables are found, present them to the user and wait for a selection.',
-      'If none are found, ask the user to provide the full path.',
+      `If none are found, offer to download EAB from ${EAB_CLI_REPO_URL} (install_eab_cli with confirm=true).`,
+      'If the download is not possible, ask the user to provide the full path.',
+    ],
+  };
+}
+
+/**
+ * Missing-path response that also lists each discovered eab_tools.exe with its
+ * version and CLI flavour, so the caller can pick one (and the server can then
+ * switch to the matching spec) instead of guessing.
+ */
+async function missingToolPathResponseWithVersions(resolvedToolPath: ResolvedToolPathResult) {
+  const base = missingToolPathResponse(resolvedToolPath);
+  if (resolvedToolPath.status !== 'choose_eab_tool_path') {
+    return base;
+  }
+  const candidates = await describeDiscoveredEabTools();
+  return {
+    ...base,
+    message:
+      'Multiple eab_tools.exe installations were found. Pick one and pass it as EAB_TOOL_PATH; ' +
+      'the server switches to the matching spec automatically.',
+    candidates,
+    requiredSteps: [
+      'Present the candidates (path, version, CLI flavour) to the user and wait for a selection.',
+      'Call the same tool again with EAB_TOOL_PATH set to the chosen path.',
+      'If none of them is wanted, offer install_eab_cli to download the latest EAB from ' + EAB_CLI_REPO_URL + '.',
     ],
   };
 }
 
 /**
  * Warn when the resolved eab_tools.exe speaks a different CLI flavour than the
- * loaded spec. The command would fail with "Tool '<token>' not found", so the
- * caller should point the user at the matching spec (EAB_MCP_SPEC / --spec).
+ * loaded spec and the spec could not be switched automatically. The command
+ * would fail with "Tool '<token>' not found", so the caller should point the
+ * user at the matching spec (EAB_MCP_SPEC / --spec).
  */
 function cliFlavorWarning(toolPath: string): Record<string, unknown> | undefined {
-  const detected = detectEabCliFlavor(toolPath);
-  if (detected === 'unknown' || detected === specSelection.flavor) {
-    return undefined;
-  }
-  const expected = detected === 'eab46' ? 'EAB_mcp_data_for_EAB4.6.0.json' : 'EAB_mcp_data.json';
-  return {
-    detectedCli: detected,
-    loadedSpec: specPath,
-    loadedSpecFlavor: specSelection.flavor,
-    message:
-      `The eab_tools.exe at "${toolPath}" speaks the ${detected} CLI, but this server loaded the ` +
-      `${specSelection.flavor} spec (${specPath}). Chip tokens will not match.`,
-    fix: `Restart the server with EAB_MCP_SPEC pointing at ${expected}, or set EAB_TOOLS_PATH to a matching eab_tools.exe.`,
-  };
-}
-
-/** Attach the CLI-flavour warning (if any) to a tool response. */
-function withFlavorWarning<T extends Record<string, unknown>>(payload: T, toolPath: string): T {
-  const warning = cliFlavorWarning(toolPath);
-  return warning ? { ...payload, cliVersionWarning: warning } : payload;
+  return alignSpecWithCli(toolPath);
 }
 
 async function prepareToolCall(input: unknown) {
@@ -340,8 +361,11 @@ async function prepareToolCall(input: unknown) {
 
   const resolvedToolPath = await resolveEabToolPath(payload.EAB_TOOL_PATH);
   if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
-    return missingToolPathResponse(resolvedToolPath);
+    return missingToolPathResponseWithVersions(resolvedToolPath);
   }
+
+  // Follow the selected CLI's flavour before resolving the command.
+  const flavorWarning = alignSpecWithCli(resolvedToolPath.selectedPath);
 
   const entry = findCommandEntry(commandName, payload.chipGen ?? payload.targetChip);
   if (!entry) {
@@ -349,6 +373,7 @@ async function prepareToolCall(input: unknown) {
       status: 'unknown_command',
       message: msg('unknown_command', { command: commandName }),
       availableCommands: Array.from(new Set(catalog.map((item) => `${item.commandName} (${item.targetChip})`))).sort(),
+      ...(flavorWarning ? { cliVersionWarning: flavorWarning } : {}),
     };
   }
 
@@ -370,26 +395,24 @@ async function prepareToolCall(input: unknown) {
 
   pendingRequests.set(requestId, request);
 
-  return withFlavorWarning(
-    {
-      status: 'confirmation_required',
-      requestId,
-      toolPath: resolvedToolPath.selectedPath,
-      commandName: entry.commandName,
-      targetChip: entry.targetChip,
-      chipGen: chipToken ?? null,
-      summary: request.summary,
-      cliArgs,
-      missingRequiredFlags,
-      catalogEntry: entry,
-      message: msg('prepare_confirm_message'),
-      confirmationPrompt: {
-        title: msg('confirm_title'),
-        body: request.summary,
-      },
+  return {
+    status: 'confirmation_required',
+    requestId,
+    toolPath: resolvedToolPath.selectedPath,
+    commandName: entry.commandName,
+    targetChip: entry.targetChip,
+    chipGen: chipToken ?? null,
+    summary: request.summary,
+    cliArgs,
+    missingRequiredFlags,
+    catalogEntry: entry,
+    message: msg('prepare_confirm_message'),
+    confirmationPrompt: {
+      title: msg('confirm_title'),
+      body: request.summary,
     },
-    resolvedToolPath.selectedPath,
-  );
+    ...(flavorWarning ? { cliVersionWarning: flavorWarning } : {}),
+  };
 }
 
 async function executeToolCall(input: unknown) {
@@ -427,13 +450,29 @@ async function executeToolCall(input: unknown) {
 
   const resolvedToolPath = await resolveEabToolPath(payload.EAB_TOOL_PATH ?? pending.toolPath);
   if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
-    return missingToolPathResponse(resolvedToolPath);
+    return missingToolPathResponseWithVersions(resolvedToolPath);
   }
 
-  const entry = pending.catalogEntry;
+  // The CLI may have changed since prepare (e.g. EAB was just installed or the
+  // user switched versions). Re-align the spec and rebuild the argv from the
+  // pending options so the chip token matches the executable that will run.
+  const flavorWarning = alignSpecWithCli(resolvedToolPath.selectedPath);
+  let entry = pending.catalogEntry;
+  let chipGen = pending.chipGen;
+  let cliArgs = pending.cliArgs;
+
+  if (entry && pending.options) {
+    const realigned = selectEntryForCommand(groups, entry.commandName, chipGen, typedCfg);
+    if (realigned) {
+      entry = realigned;
+      chipGen = resolveChipToken(realigned, chipGen);
+      cliArgs = buildCliArgs(realigned, pending.options).cliArgs;
+    }
+  }
+
   const argv = entry
-    ? buildCommandArgv(entry, pending.cliArgs, pending.chipGen)
-    : [...(pending.chipGen ? [pending.chipGen] : []), pending.commandName, ...pending.cliArgs];
+    ? buildCommandArgv(entry, cliArgs, chipGen)
+    : [...(chipGen ? [chipGen] : []), pending.commandName, ...cliArgs];
   const result = await buildExecutionResult({
     toolPath: resolvedToolPath.selectedPath,
     argv,
@@ -452,6 +491,7 @@ async function executeToolCall(input: unknown) {
   return {
     status: result.exitCode === 0 ? 'completed' : 'failed',
     ...outputPayload,
+    ...(flavorWarning ? { cliVersionWarning: flavorWarning } : {}),
   };
 }
 
@@ -464,6 +504,17 @@ async function runTypedCommand(toolName: string, input: unknown) {
   const payload = (input ?? {}) as Record<string, unknown>;
   const commandName = toolName.slice(typedCfg.prefix.length);
 
+  const resolvedToolPath = await resolveEabToolPath(
+    typeof payload[typedCfg.pathParam] === 'string' ? (payload[typedCfg.pathParam] as string) : undefined,
+  );
+  if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
+    return missingToolPathResponseWithVersions(resolvedToolPath);
+  }
+
+  // Follow the CLI the user actually selected: if it speaks another flavour,
+  // switch to the matching spec before resolving the command and its options.
+  const flavorWarning = alignSpecWithCli(resolvedToolPath.selectedPath);
+
   const entry = selectEntryForCommand(
     groups,
     commandName,
@@ -474,14 +525,8 @@ async function runTypedCommand(toolName: string, input: unknown) {
     return {
       status: 'unknown_command',
       message: msg('unknown_command_group', { command: commandName }),
+      ...(flavorWarning ? { cliVersionWarning: flavorWarning } : {}),
     };
-  }
-
-  const resolvedToolPath = await resolveEabToolPath(
-    typeof payload[typedCfg.pathParam] === 'string' ? (payload[typedCfg.pathParam] as string) : undefined,
-  );
-  if (resolvedToolPath.status !== 'valid' || !resolvedToolPath.selectedPath) {
-    return missingToolPathResponse(resolvedToolPath);
   }
 
   // Everything except the control keys is treated as a typed option.
@@ -514,27 +559,25 @@ async function runTypedCommand(toolName: string, input: unknown) {
 
   pendingRequests.set(requestId, request);
 
-  return withFlavorWarning(
-    {
-      status: 'confirmation_required',
-      requestId,
-      toolPath: resolvedToolPath.selectedPath,
-      commandName: entry.commandName,
-      targetChip: entry.targetChip,
-      chipGen: chipToken ?? null,
-      summary,
-      options,
-      cliArgs,
-      missingRequired,
-      message: msg('typed_confirmation_required'),
-      confirmationPrompt: {
-        title: msg('confirm_title'),
-        body: summary,
-        question: msg('confirm_question'),
-      },
+  return {
+    status: 'confirmation_required',
+    requestId,
+    toolPath: resolvedToolPath.selectedPath,
+    commandName: entry.commandName,
+    targetChip: entry.targetChip,
+    chipGen: chipToken ?? null,
+    summary,
+    options,
+    cliArgs,
+    missingRequired,
+    message: msg('typed_confirmation_required'),
+    confirmationPrompt: {
+      title: msg('confirm_title'),
+      body: summary,
+      question: msg('confirm_question'),
     },
-    resolvedToolPath.selectedPath,
-  );
+    ...(flavorWarning ? { cliVersionWarning: flavorWarning } : {}),
+  };
 }
 
 /**
@@ -658,15 +701,90 @@ function suggestEabCommand(input: unknown) {
 // ---------------------------------------------------------------------------
 // Tool registry (fully driven by the spec)
 // ---------------------------------------------------------------------------
-const allTools: ToolDefinition[] = [...spec.tools, ...typedToolDefinitions];
+let allTools: ToolDefinition[] = [...spec.tools, ...typedToolDefinitions];
 
 // tool name -> handler id
-const toolHandlerMap = new Map<string, string | undefined>();
+let toolHandlerMap = new Map<string, string | undefined>();
 for (const tool of spec.tools) {
   toolHandlerMap.set(tool.name, tool.handler ?? tool.name);
 }
 for (const tool of typedToolDefinitions) {
   toolHandlerMap.set(tool.name, typedCfg.handler);
+}
+
+/**
+ * Reload the spec (and everything derived from it) so the server can follow the
+ * eab_tools.exe the user actually selected. Called when a request resolves to a
+ * CLI whose flavour differs from the loaded spec — e.g. right after
+ * install_eab_cli downloaded a newer EAB, or when the user points at another
+ * installed version.
+ *
+ * Returns the new selection, or undefined when the spec could not be switched
+ * (explicit EAB_MCP_SPEC / --spec, or no spec matches the detected flavour).
+ */
+function reloadSpecForFlavor(flavor: EabCliFlavor): { specPath: string; flavor: EabCliFlavor; reason: string } | undefined {
+  if (flavor === 'unknown' || flavor === specSelection.flavor) {
+    return undefined;
+  }
+  // An explicit spec is a deliberate user choice — never override it.
+  if (specSelection.reason === 'EAB_MCP_SPEC' || specSelection.reason === '--spec') {
+    return undefined;
+  }
+  const match = findSpecCandidates().find((candidate) => specFlavor(candidate) === flavor);
+  if (!match) {
+    return undefined;
+  }
+
+  const nextSpec = loadSpec(match);
+  const nextTypedCfg = nextSpec.typedTools;
+  const nextCatalog = loadCatalogFromCommands(nextSpec.catalog.commands);
+  const nextTypedTools = nextTypedCfg.enabled ? buildEabToolDefinitions(nextCatalog, nextTypedCfg) : [];
+
+  spec = nextSpec;
+  typedCfg = nextTypedCfg;
+  serverName = nextSpec.server.name;
+  serverVersion = nextSpec.server.version;
+  catalog = nextCatalog;
+  groups = groupCatalogEntries(nextCatalog);
+  typedToolDefinitions = nextTypedTools;
+  allTools = [...nextSpec.tools, ...nextTypedTools];
+
+  const nextHandlerMap = new Map<string, string | undefined>();
+  for (const tool of nextSpec.tools) {
+    nextHandlerMap.set(tool.name, tool.handler ?? tool.name);
+  }
+  for (const tool of nextTypedTools) {
+    nextHandlerMap.set(tool.name, nextTypedCfg.handler);
+  }
+  toolHandlerMap = nextHandlerMap;
+
+  specPath = match;
+  specSelection = { specPath: match, flavor, reason: `switched to ${flavor} CLI` };
+  return specSelection;
+}
+
+/**
+ * Make the loaded spec match the CLI at `toolPath`. Returns a warning when the
+ * CLI flavour cannot be followed (explicit spec, or no matching spec file).
+ */
+function alignSpecWithCli(toolPath: string): Record<string, unknown> | undefined {
+  const detected = detectEabCliFlavor(toolPath);
+  if (detected === 'unknown' || detected === specSelection.flavor) {
+    return undefined;
+  }
+  if (reloadSpecForFlavor(detected)) {
+    return undefined;
+  }
+  const expected = detected === 'eab46' ? 'EAB_mcp_data_for_EAB4.6.0.json' : 'EAB_mcp_data.json';
+  return {
+    detectedCli: detected,
+    loadedSpec: specPath,
+    loadedSpecFlavor: specSelection.flavor,
+    message:
+      `The eab_tools.exe at "${toolPath}" speaks the ${detected} CLI, but this server loaded the ` +
+      `${specSelection.flavor} spec (${specPath}). Chip tokens will not match.`,
+    fix: `Restart the server with EAB_MCP_SPEC pointing at ${expected}, or set EAB_TOOLS_PATH to a matching eab_tools.exe.`,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -691,6 +809,17 @@ interface WorkflowDefinition {
 }
 
 const workflowDefinitions: WorkflowDefinition[] = [
+  {
+    name: 'eab-workflow-install-eab',
+    title: 'Install / update EAB',
+    description: 'Download EAB from Bridgetek/EAB-CLI when eab_tools.exe is missing or outdated.',
+    steps: [
+      { tool: 'check_eab_installation', action: 'Report the local EAB install and the latest Bridgetek/EAB-CLI build.', note: 'Also lists every discovered eab_tools.exe.' },
+      { tool: 'install_eab_cli', action: 'Get the install plan (no confirm flag).', note: 'Nothing is downloaded yet.' },
+      { tool: 'install_eab_cli', action: 'Download and unpack EAB after the user approves.', note: 'confirm=true is mandatory.' },
+      { tool: 'eab', action: 'Continue with the original asset task once eab_tools.exe is available.', note: 'The new install is auto-discovered.' },
+    ],
+  },
   {
     name: 'eab-workflow-convert-asset',
     title: 'Asset conversion pipeline',
@@ -855,6 +984,81 @@ const handlers: Record<string, HandlerFn> = {
     })),
     note: 'For any request mentioning eab / EVE / Bridgetek you MUST use the `eab` tool first. Skills are also exposed as eab://skills/<slug> resources.',
   }),
+  check_installation: async (args) => {
+    const payload = (args ?? {}) as {
+      installDir?: string;
+      ref?: string;
+      token?: string;
+      checkRemote?: boolean;
+    };
+    const candidates = await describeDiscoveredEabTools();
+    const discoveredPaths = candidates.map((candidate) => candidate.path);
+    const installed = getInstalledEabCli(payload.installDir?.trim() || undefined);
+    const result = await checkEabInstallation({
+      installDir: payload.installDir,
+      ref: payload.ref,
+      token: payload.token,
+      checkRemote: payload.checkRemote,
+      discoveredPaths,
+    });
+    return {
+      ...result,
+      repository: EAB_CLI_REPO_URL,
+      autoInstalled: installed.installed,
+      // A discovered install outside the auto-install folder still counts as installed.
+      installedAnywhere: discoveredPaths.length > 0,
+      discoveredPaths,
+      candidates,
+      activeSpec: specPath,
+      activeSpecFlavor: specSelection.flavor,
+      note:
+        'Pass a candidate path as EAB_TOOL_PATH to use it; the server switches to the matching spec automatically. ' +
+        'Set EAB_TOOLS_PATH to make one the default.',
+    };
+  },
+  install: async (args) => {
+    const payload = (args ?? {}) as {
+      confirm?: boolean;
+      force?: boolean;
+      installDir?: string;
+      ref?: string;
+      token?: string;
+    };
+    const result = await installEabCli({
+      confirm: payload.confirm === true,
+      force: payload.force === true,
+      installDir: payload.installDir,
+      ref: payload.ref,
+      token: payload.token,
+    });
+
+    // Follow the freshly installed build immediately so the next eab_* call
+    // already uses the matching spec (no server restart needed).
+    const specSwitch =
+      result.status === 'installed' && result.toolPath ? alignSpecWithCli(result.toolPath) : undefined;
+
+    return {
+      ...result,
+      repository: EAB_CLI_REPO_URL,
+      ...(result.status === 'installed'
+        ? {
+            activeSpec: specPath,
+            activeSpecFlavor: specSelection.flavor,
+            specSwitched: specSelection.reason.startsWith('switched to'),
+          }
+        : {}),
+      ...(specSwitch ? { cliVersionWarning: specSwitch } : {}),
+      ...(result.status === 'confirmation_required'
+        ? {
+            confirmationPrompt: {
+              title: 'Download and install EAB',
+              body: `Download EAB from ${EAB_CLI_REPO_URL} into ${result.installDir}?`,
+              question: 'Approve the download, then call install_eab_cli again with confirm=true.',
+            },
+          }
+        : {}),
+    };
+  },
 };
 
 registerHandler(ListToolsRequestSchema, async () => ({
@@ -920,92 +1124,124 @@ function catalogResourcePayload(): unknown {
 
 // One resource per skill definition (Skill Definition integration):
 // eab://skills/<slug> resolves to that skill's full definition.
-const skillResourceDefinitions = spec.skills.map((skill) => ({
-  uri: `eab://skills/${skillSlug(skill.name)}`,
-  name: `Skill: ${skill.name}`,
-  description: skill.description ?? `Skill definition for ${skill.name}.`,
-  mimeType: 'application/json',
-  body: () => ({
-    ...skill,
-    usage: `Follow eab://instructions and route any EAB / EVE / Bridgetek request through the \`eab\` tool first.`,
-  }),
-}));
+// Built lazily so the list follows the active spec after a version switch.
+function skillResourceDefinitions() {
+  return spec.skills.map((skill) => ({
+    uri: `eab://skills/${skillSlug(skill.name)}`,
+    name: `Skill: ${skill.name}`,
+    description: skill.description ?? `Skill definition for ${skill.name}.`,
+    mimeType: 'application/json',
+    body: () => ({
+      ...skill,
+      usage: `Follow eab://instructions and route any EAB / EVE / Bridgetek request through the \`eab\` tool first.`,
+    }),
+  }));
+}
 
-const resourceDefinitions = [
-  {
-    uri: 'eab://catalog',
-    name: 'EAB command catalog',
-    description: 'Full catalog of every EAB command and its arguments.',
-    mimeType: 'application/json',
-    body: () => catalogResourcePayload(),
-  },
-  {
-    uri: 'eab://skills',
-    name: 'EAB engineering skills',
-    description: 'Capabilities / skills the EAB server supports (see eab://skills/<slug> for each definition).',
-    mimeType: 'application/json',
-    body: () => ({ skills: spec.skills }),
-  },
-  {
-    uri: 'eab://server',
-    name: 'EAB server info',
-    description: 'Server identity, version, spec path and detected CLI flavour.',
-    mimeType: 'application/json',
-    body: () => ({
-      serverName,
-      serverVersion,
-      specPath,
-      specFlavor: specSelection.flavor,
-      specReason: specSelection.reason,
-      availableSpecs: findSpecCandidates(),
-    }),
-  },
-  {
-    uri: 'eab://instructions',
-    name: 'EAB server instructions',
-    description: 'Server Instructions returned on initialize — mandatory tool-routing guidance for the model.',
-    mimeType: 'text/plain',
-    body: () => spec.server.instructions ?? 'EAB MCP server instructions.',
-  },
-  {
-    uri: 'eab://tools',
-    name: 'EAB MCP tools',
-    description: 'Every MCP tool exposed by this server with its JSON schema.',
-    mimeType: 'application/json',
-    body: () => ({
-      tools: allTools.map((tool) => ({
-        name: tool.name,
-        description: tool.description,
-        inputSchema: tool.inputSchema,
-        handler: tool.handler ?? null,
-      })),
-    }),
-  },
-  {
-    uri: 'eab://prompts',
-    name: 'EAB prompt templates',
-    description: 'Reusable MCP prompt templates (list, convert, compress, validate, workflows, sampling).',
-    mimeType: 'application/json',
-    body: () => ({
-      prompts: promptDefinitions.map((prompt) => ({
-        name: prompt.name,
-        description: prompt.description,
-        arguments: prompt.args,
-      })),
-    }),
-  },
-  {
-    uri: 'eab://workflows',
-    name: 'EAB workflows',
-    description: 'Built-in multi-step EAB workflows with ordered steps and required tools.',
-    mimeType: 'application/json',
-    body: () => ({ workflows: workflowDefinitions }),
-  },
-  ...skillResourceDefinitions,
-];
+// Built lazily so the resource list follows the active spec after a version switch.
+function resourceDefinitions() {
+  return [
+    {
+      uri: 'eab://catalog',
+      name: 'EAB command catalog',
+      description: 'Full catalog of every EAB command and its arguments.',
+      mimeType: 'application/json',
+      body: () => catalogResourcePayload(),
+    },
+    {
+      uri: 'eab://skills',
+      name: 'EAB engineering skills',
+      description: 'Capabilities / skills the EAB server supports (see eab://skills/<slug> for each definition).',
+      mimeType: 'application/json',
+      body: () => ({ skills: spec.skills }),
+    },
+    {
+      uri: 'eab://server',
+      name: 'EAB server info',
+      description: 'Server identity, version, spec path and detected CLI flavour.',
+      mimeType: 'application/json',
+      body: () => ({
+        serverName,
+        serverVersion,
+        specPath,
+        specFlavor: specSelection.flavor,
+        specReason: specSelection.reason,
+        availableSpecs: findSpecCandidates(),
+      }),
+    },
+    {
+      uri: 'eab://install',
+      name: 'EAB installation',
+      description: 'Where EAB is installed, how to download it from Bridgetek/EAB-CLI, and the current install state.',
+      mimeType: 'application/json',
+      body: () => {
+        const installed = getInstalledEabCli();
+        return {
+          repository: EAB_CLI_REPO_URL,
+          installDir: getEabCliInstallDir(),
+          installed: installed.installed,
+          toolPath: installed.toolPath ?? null,
+          version: installed.version ?? null,
+          commit: installed.commit ?? null,
+          installedAt: installed.installedAt ?? null,
+          tools: {
+            check: 'check_eab_installation — report local install + latest Bridgetek/EAB-CLI build',
+            install: 'install_eab_cli — download/update EAB (confirm=true required)',
+          },
+          environment: {
+            EAB_CLI_INSTALL_DIR: 'Override the install directory (default %LOCALAPPDATA%\\EAB-CLI).',
+            EAB_GITHUB_TOKEN: 'GitHub token for the private Bridgetek/EAB-CLI repository (falls back to GITHUB_TOKEN / GH_TOKEN / `gh auth token`).',
+          },
+        };
+      },
+    },
+    {
+      uri: 'eab://instructions',
+      name: 'EAB server instructions',
+      description: 'Server Instructions returned on initialize — mandatory tool-routing guidance for the model.',
+      mimeType: 'text/plain',
+      body: () => spec.server.instructions ?? 'EAB MCP server instructions.',
+    },
+    {
+      uri: 'eab://tools',
+      name: 'EAB MCP tools',
+      description: 'Every MCP tool exposed by this server with its JSON schema.',
+      mimeType: 'application/json',
+      body: () => ({
+        tools: allTools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          inputSchema: tool.inputSchema,
+          handler: tool.handler ?? null,
+        })),
+      }),
+    },
+    {
+      uri: 'eab://prompts',
+      name: 'EAB prompt templates',
+      description: 'Reusable MCP prompt templates (list, convert, compress, validate, workflows, sampling).',
+      mimeType: 'application/json',
+      body: () => ({
+        prompts: promptDefinitions.map((prompt) => ({
+          name: prompt.name,
+          description: prompt.description,
+          arguments: prompt.args,
+        })),
+      }),
+    },
+    {
+      uri: 'eab://workflows',
+      name: 'EAB workflows',
+      description: 'Built-in multi-step EAB workflows with ordered steps and required tools.',
+      mimeType: 'application/json',
+      body: () => ({ workflows: workflowDefinitions }),
+    },
+    ...skillResourceDefinitions(),
+  ];
+}
 
 registerHandler(ListResourcesRequestSchema, async () => ({
-  resources: resourceDefinitions.map((r) => ({
+  resources: resourceDefinitions().map((r) => ({
     uri: r.uri,
     name: r.name,
     description: r.description,
@@ -1016,7 +1252,7 @@ registerHandler(ListResourcesRequestSchema, async () => ({
 registerHandler(ReadResourceRequestSchema, async (request) => {
   const uri = request.params.uri;
   let def: { uri: string; name?: string; description?: string; mimeType: string; body: () => unknown } | undefined =
-    resourceDefinitions.find((r) => r.uri === uri);
+    resourceDefinitions().find((r) => r.uri === uri);
   if (!def && uri.startsWith('eab://skills/')) {
     // Dynamic per-skill resource: eab://skills/<slug>.
     const slug = uri.slice('eab://skills/'.length);
@@ -1095,6 +1331,23 @@ const promptDefinitions = [
           content: {
             type: 'text' as const,
             text: `Program the flash image at "${vars.image ?? ''}" onto the target device. This is a destructive operation — you MUST go through the full prepare → confirm → execute flow and never run it without explicit user confirmation.`,
+          },
+        },
+      ],
+    }),
+  },
+  {
+    name: 'eab-install',
+    description: 'Guide installing or updating EAB from Bridgetek/EAB-CLI.',
+    args: [{ name: 'reason', description: 'Why EAB is needed (e.g. "eab_tools.exe not found", "update to latest").', required: false }],
+    build: (vars: Record<string, string>) => ({
+      description: 'Install or update EAB.',
+      messages: [
+        {
+          role: 'user' as const,
+          content: {
+            type: 'text' as const,
+            text: `EAB (eab_tools.exe) may not be installed or may be outdated${vars.reason ? ` (${vars.reason})` : ''}. Follow the "Install / update EAB" workflow (see eab://workflows):\n1) Call check_eab_installation to report the local install and the latest Bridgetek/EAB-CLI build\n2) Call install_eab_cli without confirm to show the plan and ask the user to approve the download\n3) Call install_eab_cli with confirm=true to download and unpack EAB from https://github.com/Bridgetek/EAB-CLI\n4) Continue with the original task — the new install is auto-discovered.`,
           },
         },
       ],
@@ -1414,6 +1667,14 @@ function printHelp(): string {
     '  EAB_MCP_HOST                   Same as --host',
     '  EAB_MCP_SPEC                   Path to an alternative spec file',
     '  EAB_TOOLS_PATH                 Absolute path to eab_tools.exe (auto-discovered when unset)',
+    '  EAB_CLI_INSTALL_DIR            Where install_eab_cli unpacks EAB (default %LOCALAPPDATA%\\EAB-CLI)',
+    '  EAB_GITHUB_TOKEN               GitHub token for the private Bridgetek/EAB-CLI repository',
+    '                                 (falls back to GITHUB_TOKEN / GH_TOKEN / `gh auth token`)',
+    '',
+    'EAB installation:',
+    '  EAB is downloaded from https://github.com/Bridgetek/EAB-CLI by the install_eab_cli tool',
+    '  when eab_tools.exe is missing or outdated. check_eab_installation reports the local',
+    '  install and whether a newer build is available.',
     '',
     'EAB version support:',
     '  EAB_mcp_data.json                  EAB <= 4.5 (chip groups: 82x / pre82x)',
@@ -1454,3 +1715,5 @@ main().catch((error: unknown) => {
   process.stderr.write(`${message}\n`);
   process.exitCode = 1;
 });
+
+

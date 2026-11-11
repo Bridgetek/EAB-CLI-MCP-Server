@@ -4,7 +4,7 @@
     "name": "EAB MCP server",
     "version": "0.0.6",
     "description": "MCP server for Bridgetek Eve Asset Builder (EAB Tools). Exposes typed per-command tools, a natural-language assistant, and a mandatory confirmation flow before executing eab_tools.exe.",
-    "instructions": "You are connected to the Bridgetek Eve Asset Builder (EAB) MCP server, which drives eab_tools.exe to convert, compress, validate and program EVE graphics assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).\n\nMANDATORY ROUTING RULE:\n- Whenever the user request mentions \"eab\", \"EVE\", \"Bridgetek\", \"eab_tools\", \"EVE Asset Builder\", or involves EVE / FT8xx graphics asset work (conversion, compression, flash programming, validation, font/image/audio/video/animation), you MUST call the `eab` tool first. It is the primary assistant that finds the correct command and next step.\n- Do not guess a command or invoke an eab_* tool directly until `eab` has pointed you to the right command.\n- For multi-step jobs follow the workflow prompts (eab-workflow-*) and read the eab://workflows resource.\n\nEXECUTION RULE:\n- Asset-changing tools (eab_*) never run directly. They return a preview + requestId. Get the user to approve, then call execute_eab_tool_call with confirm=true. Use update_eab_tool_call to adjust options before running.\n- Read eab://catalog to see every command, eab://skills to see available skills, eab://prompts for reusable templates, and this message for guidance."
+    "instructions": "You are connected to the Bridgetek Eve Asset Builder (EAB) MCP server, which drives eab_tools.exe to convert, compress, validate and program EVE graphics assets (images, fonts, audio, video, GIF animations, raw pixel buffers, SPI flash images).\n\nMANDATORY ROUTING RULE:\n- Whenever the user request mentions \"eab\", \"EVE\", \"Bridgetek\", \"eab_tools\", \"EVE Asset Builder\", or involves EVE / FT8xx graphics asset work (conversion, compression, flash programming, validation, font/image/audio/video/animation), you MUST call the `eab` tool first. It is the primary assistant that finds the correct command and next step.\n- Do not guess a command or invoke an eab_* tool directly until `eab` has pointed you to the right command.\n- For multi-step jobs follow the workflow prompts (eab-workflow-*) and read the eab://workflows resource.\n\nEXECUTION RULE:\n- Asset-changing tools (eab_*) never run directly. They return a preview + requestId. Get the user to approve, then call execute_eab_tool_call with confirm=true. Use update_eab_tool_call to adjust options before running.\n- Read eab://catalog to see every command, eab://skills to see available skills, eab://prompts for reusable templates, and this message for guidance.\n\nINSTALL / UPDATE RULE:\n- If eab_tools.exe cannot be found, or the user asks to install or update EAB, call check_eab_installation first.\n- Then offer to download EAB from https://github.com/Bridgetek/EAB-CLI with install_eab_cli. It returns a plan; call it again with confirm=true only after the user approves.\n- The downloaded package is unpacked into %LOCALAPPDATA%\\EAB-CLI and is picked up automatically by eab_tools.exe discovery.\n\nVERSION HANDLING:\n- The server follows the eab_tools.exe you select. Passing EAB_TOOL_PATH for a build of another EAB version switches the loaded spec automatically; no restart is needed.\n- When several eab_tools.exe builds are installed, the response lists `candidates` (path, version, flavor, managed). Ask the user which one to use, then pass it as EAB_TOOL_PATH.\n- EAB 4.6+ uses chip tokens bt82x / bt81x / bt88x / ft81x / ft80x; EAB <= 4.5 uses 82x / pre82x. Never mix tokens from the other version.\n- If a response contains cliVersionWarning, the spec could not be switched (explicit EAB_MCP_SPEC/--spec). Tell the user which spec to load."
   },
   "skills": [
     {
@@ -2893,6 +2893,64 @@
         "required": [
           "request"
         ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "check_eab_installation",
+      "handler": "check_installation",
+      "description": "Check whether EAB (eab_tools.exe) is installed on this PC, which version is present, and whether a newer build is available in the Bridgetek/EAB-CLI repository. Call this first when eab_tools.exe cannot be found or the user asks about installing/updating EAB.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "installDir": {
+            "type": "string",
+            "description": "Optional install directory to inspect. Defaults to %LOCALAPPDATA%\\EAB-CLI (override with EAB_CLI_INSTALL_DIR)."
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch, tag or commit of Bridgetek/EAB-CLI to compare against. Defaults to main."
+          },
+          "token": {
+            "type": "string",
+            "description": "Optional GitHub token for the private Bridgetek/EAB-CLI repository. Defaults to EAB_GITHUB_TOKEN / GITHUB_TOKEN / GH_TOKEN, then `gh auth token`."
+          },
+          "checkRemote": {
+            "type": "boolean",
+            "description": "Set false to skip the GitHub lookup and only report the local installation."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "install_eab_cli",
+      "handler": "install",
+      "description": "Download and install (or update) EAB from the Bridgetek/EAB-CLI repository (https://github.com/Bridgetek/EAB-CLI) when eab_tools.exe is missing or outdated. Without confirm=true it only returns the install plan; call it again with confirm=true after the user approves.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "confirm": {
+            "type": "boolean",
+            "description": "Must be true to actually download and install. Omit to get the plan only."
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Reinstall even when the installed build already matches the latest commit."
+          },
+          "installDir": {
+            "type": "string",
+            "description": "Target install directory. Defaults to %LOCALAPPDATA%\\EAB-CLI (override with EAB_CLI_INSTALL_DIR)."
+          },
+          "ref": {
+            "type": "string",
+            "description": "Branch, tag or commit of Bridgetek/EAB-CLI to install. Defaults to main."
+          },
+          "token": {
+            "type": "string",
+            "description": "Optional GitHub token for the private Bridgetek/EAB-CLI repository. Defaults to EAB_GITHUB_TOKEN / GITHUB_TOKEN / GH_TOKEN, then `gh auth token`."
+          }
+        },
         "additionalProperties": false
       }
     }
