@@ -83,6 +83,15 @@ const COMMON_ROOTS = [
     () => `C:\\Program Files`,
     () => `C:\\Program Files (x86)`,
 ];
+/** Managed install folder used by the server's install_eab_cli tool. */
+function managedInstallDir() {
+    const override = process.env.EAB_CLI_INSTALL_DIR?.trim();
+    if (override) {
+        return override;
+    }
+    const localAppData = process.env.LOCALAPPDATA?.trim() || (0, node_path_1.join)(node_os_1.default.homedir(), 'AppData', 'Local');
+    return (0, node_path_1.join)(localAppData, 'EAB-CLI');
+}
 async function pathExists(candidate) {
     try {
         await (0, promises_1.access)(candidate, node_fs_1.constants.F_OK);
@@ -119,6 +128,11 @@ async function scanForExecutables(rootPath) {
 async function discoverEabToolPaths() {
     const username = node_os_1.default.userInfo().username || process.env.USERNAME || 'User';
     const allHits = new Set();
+    // EAB downloaded by the server's install_eab_cli tool (Bridgetek/EAB-CLI).
+    const managed = (0, node_path_1.join)(managedInstallDir(), 'eab_tools.exe');
+    if (await pathExists(managed)) {
+        allHits.add(managed);
+    }
     for (const rootFactory of COMMON_ROOTS) {
         const root = rootFactory(username);
         for (const candidate of await scanForExecutables(root)) {

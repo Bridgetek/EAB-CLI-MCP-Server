@@ -15,11 +15,22 @@ The server exposes typed per-command tools (`eab_*`), a natural-language assista
 
 The server picks the spec that matches the installed CLI:
 
-1. `EAB_MCP_SPEC` env var or `--spec <path>` — explicit, always wins.
-2. Otherwise the flavour of the resolved `eab_tools.exe` (from `EAB_TOOLS_PATH`, or auto-discovered) is detected from its `--help` chip tokens.
+1. `EAB_MCP_SPEC` env var or `--spec <path>` — explicit, always wins and is never auto-switched.
+2. Otherwise the flavour of the resolved `eab_tools.exe` (from `EAB_TOOLS_PATH`, the managed install folder, or auto-discovered) is detected by probing whether the legacy `82x` chip-group token is still accepted.
 3. Otherwise the legacy spec is used.
 
-If the loaded spec and the CLI disagree, tool responses include a `cliVersionWarning` explaining which spec to load. Read `eab://server` to see the active spec, its flavour and the reason it was chosen.
+When a request resolves to a different EAB version than the loaded spec — after `install_eab_cli` downloaded a newer build, or when the caller passes another installed version as `EAB_TOOL_PATH` — the server reloads the matching spec and continues, without a restart. If it cannot (explicit spec, or no matching spec file), the response carries a `cliVersionWarning`. Read `eab://server` to see the active spec, its flavour and the reason it was chosen.
+
+When several `eab_tools.exe` builds are installed, the server lists them as `candidates` (path, version, flavour, managed) and asks the caller to pick one instead of guessing.
+
+## Auto-install EAB
+
+When `eab_tools.exe` is missing (or outdated), the server can download EAB for the user from the official command-line distribution repository, [Bridgetek/EAB-CLI](https://github.com/Bridgetek/EAB-CLI):
+
+- `check_eab_installation` — reports the managed install, every discovered `eab_tools.exe`, and whether a newer `Bridgetek/EAB-CLI` build exists.
+- `install_eab_cli` — returns an install plan; with `confirm: true` it downloads the repository zipball and unpacks `eab_tools.exe`, `exts/` and `dependencies/` into `%LOCALAPPDATA%\EAB-CLI` (override with `EAB_CLI_INSTALL_DIR`).
+
+That folder is part of the normal `eab_tools.exe` discovery, so the new build is picked up automatically. `Bridgetek/EAB-CLI` is private — set `EAB_GITHUB_TOKEN` (or `GITHUB_TOKEN` / `GH_TOKEN`, or run `gh auth login`) so the server can download it. See `eab://install` and the `eab-install` prompt.
 
 ## Read the docs
 

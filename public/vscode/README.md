@@ -22,6 +22,8 @@ Github: https://github.com/BridgetekChip/EAB-CLI-MCP-Server
 
 **Requirements:** Bridgetek EAB installed from https://brtchip.com/eab/ (or provide the path to `eab_tools.exe`). The server auto-discovers `eab_tools.exe` under `C:\Users\Public\Documents\EVE Asset Builder\<version>\tools\eab_tools.exe`.
 
+**No EAB installed?** Ask the agent to install it: `check_eab_installation` reports the local state, and `install_eab_cli` downloads EAB from [Bridgetek/EAB-CLI](https://github.com/Bridgetek/EAB-CLI) into `%LOCALAPPDATA%\EAB-CLI` (call it with `confirm: true` after approving). That repository is private, so set `EAB_GITHUB_TOKEN` (or `GITHUB_TOKEN` / `GH_TOKEN`, or run `gh auth login`) so the download can authenticate.
+
 **EAB version support:** the extension ships two specs and picks the one matching your installed CLI — `EAB_mcp_data_for_EAB4.6.0.json` for EAB 4.6+ (chip tokens `bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`) and `EAB_mcp_data.json` for EAB ≤ 4.5 (chip groups `82x` / `pre82x`). Set `eabMCP.specPath` to override.
 
 ## Usage Examples
@@ -45,7 +47,7 @@ The extension registers the EAB MCP server **automatically** — no `mcp.json` e
 | **Codex (app / CLI)** | **Automatic + HTTP.** On every VS Code launch the extension starts a local Streamable HTTP MCP server at `http://127.0.0.1:8397/mcp` and registers it with Codex (`codex mcp add` + `~/.codex/config.toml`). Restart Codex, then ask it to *"list the available eab tools"*. |
 | **Other MCP clients (Cursor, Claude Code, Cline, Gemini CLI, Windsurf, …)** | Point them at the local HTTP endpoint `http://127.0.0.1:8397/mcp` (VS Code must be running with this extension), or use the **npm package** (`@bridgetek/eab-mcp-server`) for a standalone stdio server — see the npm package readme. |
 
-Optional VS Code settings (`eabMCP.*`): `eabToolPath` (path to `eab_tools.exe`), `specPath` (alternative spec), `httpEnabled` / `httpPort` (Codex HTTP endpoint, default `8397`), `autoRegisterCodex`.
+Optional VS Code settings (`eabMCP.*`): `eabToolPath` (path to `eab_tools.exe`), `specPath` (alternative spec), `httpEnabled` / `httpPort` (Codex HTTP endpoint, default `8397`), `autoRegisterCodex`. The managed install folder `%LOCALAPPDATA%\EAB-CLI` (written by `install_eab_cli`) is also auto-discovered.
 
 ## License
 

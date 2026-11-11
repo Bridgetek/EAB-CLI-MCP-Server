@@ -33,6 +33,8 @@ This is one of three distributions of the same server — also available as a **
 
 **Requirements:** Node.js 18+ and Bridgetek EAB installed (https://brtchip.com/eab/). The server auto-discovers `eab_tools.exe` under `C:\Users\Public\Documents\EVE Asset Builder\<version>\tools\eab_tools.exe`; set `EAB_TOOLS_PATH` to override.
 
+**No EAB installed?** Ask the agent to install it: `check_eab_installation` reports the local state, and `install_eab_cli` downloads EAB from [Bridgetek/EAB-CLI](https://github.com/Bridgetek/EAB-CLI) into `%LOCALAPPDATA%\EAB-CLI` (call it with `confirm: true` after approving). That repository is private, so set `EAB_GITHUB_TOKEN` (or `GITHUB_TOKEN` / `GH_TOKEN`, or run `gh auth login`) so the download can authenticate.
+
 **EAB version support:** the package ships two specs and picks the one matching your installed CLI — `EAB_mcp_data_for_EAB4.6.0.json` for EAB 4.6+ (chip tokens `bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`) and `EAB_mcp_data.json` for EAB ≤ 4.5 (chip groups `82x` / `pre82x`). Override with `EAB_MCP_SPEC` or `--spec`.
 
 ## Usage Examples
@@ -101,7 +103,7 @@ If you installed **globally**, you can launch the bin directly:
 | **Warp** | AI → Manage MCP Servers → universal config |
 | **Katalon Studio** | Via an MCP proxy / HTTP endpoint |
 
-Optional per-client env: `EAB_TOOLS_PATH` (absolute path to `eab_tools.exe`) and `EAB_MCP_SPEC` (alternative spec file).
+Optional per-client env: `EAB_TOOLS_PATH` (absolute path to `eab_tools.exe`), `EAB_MCP_SPEC` (alternative spec file), `EAB_CLI_INSTALL_DIR` (where `install_eab_cli` unpacks EAB, default `%LOCALAPPDATA%\EAB-CLI`) and `EAB_GITHUB_TOKEN` (token for the private `Bridgetek/EAB-CLI` repository).
 
 ## License
 

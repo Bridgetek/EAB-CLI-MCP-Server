@@ -47,13 +47,48 @@ This page documents running the **Node.js MCP server directly from the source co
 
 Spec resolution order:
 
-1. `EAB_MCP_SPEC` env var or `--spec <path>` — explicit, always wins.
-2. The flavour of the resolved `eab_tools.exe` (from `EAB_TOOLS_PATH`, or auto-discovered) is detected from its `--help` chip tokens.
+1. `EAB_MCP_SPEC` env var or `--spec <path>` — explicit, always wins and is never auto-switched.
+2. At startup: the flavour of the resolved `eab_tools.exe` (from `EAB_TOOLS_PATH`, the managed install folder, or auto-discovered) is detected by probing whether the legacy `82x` chip-group token is still accepted.
 3. Otherwise the legacy spec is used.
 
-If the loaded spec and the CLI disagree, tool responses include a `cliVersionWarning` naming the spec to load. `eab://server` reports the active spec, its flavour and the reason it was chosen.
+**Switching versions at runtime.** When a request resolves to an `eab_tools.exe` whose flavour differs from the loaded spec (for example right after `install_eab_cli` downloaded a newer EAB, or when the caller passes another installed version as `EAB_TOOL_PATH`), the server reloads the matching spec and continues — no restart needed. The switch updates the catalog, the typed `eab_*` tools, `tools/list`, the resources and the messages. `eab://server` reports the active spec, its flavour and the reason it was chosen.
+
+If the spec cannot be switched (an explicit `EAB_MCP_SPEC` / `--spec`, or no spec file matches the detected flavour), the tool response carries a `cliVersionWarning` naming the spec to load.
 
 > **EAB 4.6 CLI change:** the chip-group tokens `82x` / `pre82x` were replaced by per-generation tokens `bt82x` / `bt81x` / `bt88x` / `ft81x` / `ft80x`. `bt81x`, `bt88x`, `ft81x` and `ft80x` share one command family, so the same options apply to all four. Commands shared by every chip (`compress`, `bin2c`, `font_info`) take no chip token.
+
+### Multiple EAB versions installed
+
+When several `eab_tools.exe` builds are found, the server does not guess. The tool response returns `candidates` — each with `path`, `version`, `flavor` (`eab46` / `legacy` / `unknown`) and `managed` (true for the folder `install_eab_cli` maintains) — and asks the caller to pick one. Passing that path as `EAB_TOOL_PATH` switches the spec to match. Set `EAB_TOOLS_PATH` to make one build the default for every call.
+
+## Install / update EAB automatically
+
+The server can download EAB for the user from the official command-line distribution repository, [Bridgetek/EAB-CLI](https://github.com/Bridgetek/EAB-CLI), when `eab_tools.exe` is missing or outdated.
+
+| Tool | Purpose |
+|---|---|
+| `check_eab_installation` | Report the managed install, every discovered `eab_tools.exe`, and whether a newer `Bridgetek/EAB-CLI` build exists |
+| `install_eab_cli` | Download + unpack EAB into the managed install folder. Returns a plan only; `confirm: true` performs the download |
+
+How it works:
+
+1. `install_eab_cli` resolves the latest commit of `Bridgetek/EAB-CLI` (default branch `main`), downloads the repository zipball, and extracts `eab_tools.exe`, `exts/` and `dependencies/`.
+2. The package is unpacked into `%LOCALAPPDATA%\EAB-CLI` (override with `EAB_CLI_INSTALL_DIR`) and recorded in `.eab-cli-install.json` (commit, version, install time).
+3. That folder is part of the normal `eab_tools.exe` discovery, so the freshly installed build is picked up automatically — and the server switches to the spec matching its CLI flavour immediately, without a restart.
+4. Re-running `install_eab_cli` updates an existing install; `force: true` reinstalls even when the commit already matches.
+
+`Bridgetek/EAB-CLI` is a **private** repository, so a GitHub token with `repo` access is required. The server resolves it from `EAB_GITHUB_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN`, or `gh auth token` (in that order); the `token` tool argument overrides all of them.
+
+```jsonc
+// MCP client config with a token
+{
+  "command": "node",
+  "args": ["dist/index.js"],
+  "env": { "EAB_GITHUB_TOKEN": "<github-token>" }
+}
+```
+
+`eab://install` exposes the current install state, and the `eab-install` prompt / `eab-workflow-install-eab` workflow walk an agent through check → approve → install.
 
 ## Quick Start
 
@@ -66,7 +101,7 @@ git clone github.com/BridgetekChip/EAB_MCP_Server.git
 cd EAB_MCP_Server
 ```
 
-- Install Bridgetek EAB from the official page: https://brtchip.com/eab/
+- Install Bridgetek EAB from the official page: https://brtchip.com/eab/ — or let the server download it from [Bridgetek/EAB-CLI](https://github.com/Bridgetek/EAB-CLI) with the `install_eab_cli` tool (see [Install / update EAB automatically](#install--update-eab-automatically))
 - Node.js 18+ recommended
 - An MCP client (VS Code, Cursor, Claude Code, Cline, Codex, etc.)
 
@@ -118,6 +153,8 @@ The full CLI reference lives in the spec files — `EAB_mcp_data_for_EAB4.6.0.js
 | `prepare_eab_tool_call` | Validate `EAB_TOOL_PATH`, build a raw CLI preview, and create a confirmation request |
 | `update_eab_tool_call` | Modify a pending request's options (add / change / remove) and re-preview before running |
 | `execute_eab_tool_call` | Final gate — run a prepared request only after the user approves (`confirm: true`) |
+| `check_eab_installation` | Report the managed EAB install, discovered `eab_tools.exe` paths, and whether a newer `Bridgetek/EAB-CLI` build is available |
+| `install_eab_cli` | Download / update EAB from [Bridgetek/EAB-CLI](https://github.com/Bridgetek/EAB-CLI) into the managed install folder (`confirm: true` required) |
 
 ### Typed per-command tools (`eab_<command>`)
 
